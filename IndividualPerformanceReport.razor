@@ -1,0 +1,3613 @@
+﻿@page "/IndividualPerformanceReport"
+@page "/IndividualPerformanceReport/{EmployeeSelfReviewId:guid}"
+@page "/IndividualPerformanceReport/{AppraisalDateLinkedId:int}/{EmployeeSelfReviewId:guid}"
+@page "/IndividualPerformanceReport/{AppraisalDateLinkedId:int}/{EmployeeSelfReviewId:guid}/{Back:bool}/{departmentId:guid}/{OrgLevel:int}"
+
+@using Aspiration_Main.AspirationModels;
+@using Aspiration_Main.Pages.Reports
+@using Syncfusion.Blazor.Data
+@using System.Diagnostics;
+@using System.Collections;
+@using Syncfusion.Blazor.Inputs;
+@using Syncfusion.Blazor.Notifications;
+@using Syncfusion.Blazor.Calendars;
+@using Syncfusion.Blazor.Popups;
+@using System.ComponentModel.DataAnnotations;
+@using Syncfusion.Blazor.Spinner
+@using Syncfusion.Drawing;
+@using Aspiration_Main.Shared.Controls
+@using System;
+@using System.Data;
+@using System.Dynamic;
+@using System.Globalization
+@using System.Timers;
+@using Syncfusion.XlsIO
+@using Syncfusion.XlsIORenderer
+@using Syncfusion.Blazor.CircularGauge
+@using Syncfusion.Blazor.Charts
+@using Serilog
+
+@inject IJSRuntime jsRuntime
+@inject NavigationManager NavManager;
+@inject SfDialogService DialogService;
+@inject IDbContextFactory<AspirationContext> DbFactory;
+@inject SfDialogService DialogService;
+@inherits ReportBase
+@inject IUserService UserService
+
+<style>
+    .signatureFlex {
+        display: flex;
+        margin-bottom: 1rem !important;
+        gap: 1rem;
+    }
+
+    .signatureInsideFlex {
+        display: flex;
+        margin-left: 1.5rem;
+    }
+
+    .signatureHeading {
+        width: 140px;
+    }
+
+    .signatureHeadingDate {
+        width: 40px;
+    }
+
+    @@media (max-width: 768px) {
+
+        .signatureHeading, .signatureHeadingDate {
+            width: 190px;
+        }
+
+        .signatureInsideFlex {
+            display: flex;
+            /* justify-content: space-between; */
+            margin-left: 0;
+        }
+
+        .signatureFlex {
+            flex-direction: column;
+        }
+    }
+
+
+    table.is_dataTable.dataTable.dtr-inline.collapsed > tbody > tr.dtr-expanded > td.dtr-control:before {
+        display: none !important;
+    }
+
+    #AppraisalMeasureTable {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+    }
+
+        #AppraisalMeasureTable th,
+        #AppraisalMeasureTable td {
+            word-wrap: break-word;
+        }
+
+            #AppraisalMeasureTable td:nth-child(1),
+            #AppraisalMeasureTable th:nth-child(1) {
+                width: 220px;
+                min-width: 200px;
+            }
+
+            #AppraisalMeasureTable td:nth-child(2),
+            #AppraisalMeasureTable th:nth-child(2),
+            #AppraisalMeasureTable td:nth-child(3),
+            #AppraisalMeasureTable th:nth-child(3),
+            #AppraisalMeasureTable td:nth-child(4),
+            #AppraisalMeasureTable th:nth-child(4) {
+                width: 20%;
+                min-width: 100px;
+            }
+
+    @@media (max-width: 768px) {
+        #AppraisalMeasureTable td, #AppraisalMeasureTable th {
+            font-size: 11px;
+            padding: 6px;
+        }
+
+            #AppraisalMeasureTable td:nth-child(1),
+            #AppraisalMeasureTable th:nth-child(1) {
+                min-width: 150px;
+            }
+    }
+
+
+    .is_datatable.dataTable .dtr-expanded .dtr-control:before {
+        display: none !important;
+    }
+
+    @@media (max-width: 600px) {
+
+        span.dtr-data {
+            padding-right: 10px;
+        }
+
+        .is_datatable tr.child .dtr-details {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .is_datatable tr.child ul > li {
+            padding: 0 !important;
+        }
+
+        .dt-container #BehaviouralRatingTable td textarea {
+            min-width: calc(50vw - 40px) !important;
+        }
+
+        .dt-container #DevelopmentPlanTable tbody tr td {
+            min-width: calc(50vw - 10px) !important;
+        }
+    }
+
+    .dt-container .row:nth-child(3) {
+        display: none;
+    }
+
+    .heading_wrap {
+        background-color: var(--secondbanner) !important;
+        color: white;
+        padding: .25em;
+        width: fit-content;
+    }
+
+    #MainPage .row {
+        margin-left: -15px;
+    }
+
+    textareacls {
+        border: none !important;
+        resize: none !important;
+    }
+
+    .pcls {
+        margin-top: 0;
+        margin-bottom: 0.3rem !important;
+        font-size: 12px;
+    }
+
+    .chrtcls {
+        display: block !important;
+        height: 100% !important;
+        user-select: none !important;
+        width: 100% !important;
+        max-height: 200px !important;
+        display: flex;
+        justify-content: center;
+    }
+
+    .css-fontSize {
+        font-size: 12px !important;
+    }
+
+    .btnSaveModeraterating {
+        height: 30Px !important;
+        line-height: 2px;
+    }
+
+    .svg_height_fix {
+        display: flex;
+        justify-content: end;
+        align-items: center;
+        height: 160px;
+        padding-top: 65px;
+    }
+
+        .svg_height_fix svg {
+            height: 230px !important;
+            transform: scale(.7);
+            margin-top: 18px;
+        }
+
+    .report-title {
+        display: none !important;
+    }
+
+    .tdstyle {
+        color: #674b4b;
+        font-size: 12px;
+    }
+</style>
+
+@{
+    string bgcolor = "#ffffff";
+}
+
+<PageTitle>Individual Performance Report</PageTitle>
+@if (IsLoading)
+{
+    <SfSpinner Size="80" Label="Loading..." Type="SpinnerType.Bootstrap5" Visible="@IsLoading"></SfSpinner>
+}
+else
+{
+    <div class="px-2">
+        <div class="row justify-content-center align-items-center">
+            <div class="col-md-4 col-sm-4 col-12"></div>
+            <div class="col-md-8 col-sm-8 col-12">
+                <h4 class="mt-2 text-dark font-weight-bold">Individual Performance Report</h4>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-4"></div>
+            <div class="col-md-4">
+                @if (IsManager == true)
+                {
+                    <EmployeeDropdownAlternateV2 AppraisalDateId=@appraisalID ShowLabel=false IncludeInactive=false ShowAll=false ShowTerminated=@IncludeTerminated ValueChanged="@EmployeeCombo_ValueChange"></EmployeeDropdownAlternateV2>
+                }
+                else
+                {
+                    <span>@EmployeeName</span>
+                }
+            </div>
+            <div class="col-md-4">
+                <SfCheckBox @bind-Checked="IncludeTerminated" Label="Include Terminated" @onchange="OnIncludeTerminatedChanged"></SfCheckBox>
+            </div>
+        </div>
+        <div class="row mt-2">
+            <div class="col-md-4"></div>
+            <div class="col-md-4">
+                <SfDropDownList TValue="int" TItem="AppraisalDateModel" Placeholder="Select period" @bind-Value="@appraisalID" DataSource="@AppraisalDateList" AllowFiltering="true"
+                                FilterType="Syncfusion.Blazor.DropDowns.FilterType.Contains">
+                    <DropDownListEvents TValue="int" TItem="AppraisalDateModel" ValueChange="AppraisalChanged"></DropDownListEvents>
+                    <DropDownListFieldSettings Value="Id" Text="DateString"></DropDownListFieldSettings>
+                </SfDropDownList>
+            </div>
+            <div class="col-md-4"></div>
+        </div>
+    </div>
+    <div id="ReportArea" style="height:100%; margin-right:10px" class="mt-5">
+        <ReportBase Title="Individual Performance Report"
+                    SubTitle=""
+                    ShowPrint=true
+                    ShowExportPDF=true
+                    ShowExportExcel=true
+                    ShowParameterSelection=false
+                    TypeOfParameter="ParameterType.None"
+                    PositionOfParameters="ParamenterPosition.DoNotDisplay"
+                    OnParameters="ShowParameters"
+                    OnReportRun="Run"
+                    PrintTarget="ReportArea"
+                    CurrentValues="parameterPass"
+                    PrintAreaDiv="@PrintAreaDiv"
+                    ManageOwnPDF=true
+                    OnSelfPDFGenerate="GeneratePDF"
+                    ManageOwnPrinting=true
+                    OnSelfReportPrint="GeneratePrint"
+                    OnExportExcel="ExportToExcel"
+                    ShowBackButton=@Back
+                    OnBackClicked="GoBack">
+        </ReportBase>
+        <div class="report-container" hidden="@isNotLoaded" id="PerformanceContainer">
+            @if (isLoading)
+            {
+                <SfSpinner Size="80" Label="Populating report" Type="SpinnerType.Bootstrap5" Visible="@isLoading"></SfSpinner>
+            }
+            else
+            {
+                if (ishiddedncontext)
+                {
+                    bgcolor = "#f2f2f2";
+                }
+                else
+                {
+                    bgcolor = "#ffffff";
+                }
+
+                <div id="PrintAreaDiv">
+                    <div class="top-row1">
+                        <div class="col2Display">
+                            @if (!ishiddedncontext)
+                            {
+                                <div hidden="@ishiddedncontext">
+                                    <div class="row mt-2">
+                                        <div class="col-sm-6">
+                                            <table style="max-width:100% !important;" class="custom1-table">
+                                                <tr>
+                                                    <td>Name:</td>
+                                                    <td>@EmployeeName</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Position:</td>
+                                                    <td>@PositionText</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Department:</td>
+                                                    <td>
+                                                        @if (structureId != null)
+                                                        {
+                                                            <Aspiration_Main.Shared.Controls.DepartmentLabel @ref="label" ClientID="@gClientId" StructureID="@structureId" />
+                                                        }
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Reports to:</td>
+                                                    <td>@ReportsTo</td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                        @*   style="width:100%; margin-top:10px; margin-bottom:10px; margin-left:-19px;" *@
+                                        <div class="col-sm-6 svg_height_fix" style="width:100%;">
+                                            @if (IsChartShown)
+                                            {
+                                                <SfCircularGauge Theme="@Theme" AnimationDuration="1000" Background="transparent" Height="400px" Width="400px">
+                                                    <CircularGaugeTitleStyle Size="18px" FontFamily="inherit" />
+                                                    <CircularGaugeAxes>
+                                                        <CircularGaugeAxis StartAngle="270" EndAngle="90" Radius="90%" Minimum="1" Maximum="@MaximumDescriptor" HideIntersectingLabel="true">
+                                                            <CircularGaugeAxisLineStyle Width="0" />
+                                                            <CircularGaugeAxisMajorTicks Width="0" Interval="1" />
+                                                            <CircularGaugeAxisMinorTicks Width="0" />
+                                                            <CircularGaugeAxisLabelStyle Position="Syncfusion.Blazor.CircularGauge.Position.Inside" AutoAngle="true" Offset="50">
+                                                                <CircularGaugeAxisLabelFont FontFamily="inherit"></CircularGaugeAxisLabelFont>
+                                                            </CircularGaugeAxisLabelStyle>
+                                                            <CircularGaugeRanges>
+                                                                <CircularGaugeRange Start="1" End="1.49" StartWidth="35" EndWidth="35" Radius="90%" Color="#ff0000" />
+                                                                <CircularGaugeRange Start="1.50" End="2.49" StartWidth="35" EndWidth="35" Radius="90%" Color="#ffc000" />
+                                                                <CircularGaugeRange Start="2.50" End="3.49" StartWidth="35" EndWidth="35" Radius="90%" Color="#92d050" />
+                                                                @if (@MaximumDescriptor > 4)
+                                                                {
+                                                                    <CircularGaugeRange Start="3.50" End="4.49" StartWidth="35" EndWidth="35" Radius="90%" Color="#00b0f0" />
+                                                                    <CircularGaugeRange Start="4.50" End="5.00" StartWidth="35" EndWidth="35" Radius="90%" Color="#7030a0" />
+                                                                }
+                                                            </CircularGaugeRanges>
+                                                            <CircularGaugePointers>
+                                                                <CircularGaugePointer Value="@(Math.Round(ChartPoints.FirstOrDefault()?.Performance ?? 0.0, 2, MidpointRounding.AwayFromZero))" Radius="40%" PointerWidth="10" Color="#000000">
+                                                                    <CircularGaugePointerAnimation Enable="false" />
+                                                                    <CircularGaugeCap Radius="10" Color="white">
+                                                                        <CircularGaugeCapBorder Width="6" Color="#000000" />
+                                                                    </CircularGaugeCap>
+                                                                    <CircularGaugeNeedleTail Length="30%" Color="#000000" />
+                                                                </CircularGaugePointer>
+                                                            </CircularGaugePointers>
+                                                            <CircularGaugeAnnotations>
+                                                                <CircularGaugeAnnotation Angle="180" Radius="20%" ZIndex="1">
+                                                                    <ContentTemplate>
+                                                                        <div style="font-size:20px; color:#000000">
+                                                                            @(Math.Round(ChartPoints.FirstOrDefault()?.Performance ?? 0.0, 2, MidpointRounding.AwayFromZero)
+                                                                                .ToString("F2", CultureInfo.InvariantCulture))
+                                                                        </div>
+                                                                        @* margin-left: -20px;margin-top: -12px; *@
+                                                                    </ContentTemplate>
+                                                                </CircularGaugeAnnotation>
+                                                            </CircularGaugeAnnotations>
+                                                        </CircularGaugeAxis>
+                                                    </CircularGaugeAxes>
+                                                </SfCircularGauge>
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <table class="tableLinked trhead is_dataTable" id="RatingDescriptor">
+                                                <thead>
+                                                    <tr style="">
+                                                        <td colspan="3">Rating Descriptor</td>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var item in PerformanceDescriptorList)
+                                                    {
+                                                        <tr style="background-color: white; font-size: 12px;color: black;">
+                                                            <td width="10%" style="background-color:@item.Color;text-align: center; color: @item.FColor;">
+                                                                @item.Value
+                                                            </td>
+                                                            <td width="30%">
+                                                                @item.PerformanceDescriptor
+                                                            </td>
+                                                            <td width="60%">
+                                                                @item.Definition
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="">
+                                                <table class="tableLinked table is_dataTable" id="AppraisalMeasureTable">
+                                                    <thead>
+                                                        <tr style="background-color: var(--secondbanner) !important;color: white;">
+                                                            <td width="200">Module</td>
+                                                            <td width="20%">Self Review</td>
+                                                            <td width="20%">Manager Review</td>
+                                                            <td width="20%">Ratio</td>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <tr style="background-color: white; font-size: 12px;color: black;">
+                                                            <td width="200">Performance</td>
+                                                            <td width="20%">@AppraisalReview.PerfSelfReview</td>
+                                                            <td width="20%">@AppraisalReview.PerfManagerReview</td>
+                                                            <td width="20%">@AppraisalReview.PerfRatio</td>
+                                                        </tr>
+                                                        <tr style="background-color: white; font-size: 12px;color: black;">
+                                                            <td>Values/Behavioural/Competent</td>
+                                                            <td>@AppraisalReview.CompSelfReview</td>
+                                                            <td>@AppraisalReview.CompManagerReview</td>
+                                                            <td>@AppraisalReview.CompRatio</td>
+                                                        </tr>
+                                                        <tr style="background-color: white; font-size: 12px;color: black;">
+                                                            <td>360 Review</td>
+                                                            <td>@AppraisalReview.ThreeSixtySelfReview</td>
+                                                            <td>@AppraisalReview.ThreeSixtyManagerReview</td>
+                                                            <td>@AppraisalReview.ThreeSixtyRatio</td>
+                                                        </tr>
+                                                    </tbody>
+                                                    <tfoot>
+                                                        <tr style="background-color: var(--secondbanner) !important;color: white;">
+                                                            <td>Total</td>
+                                                            <td>
+                                                                @{
+                                                                    string result = Math.Round(AppraisalReview.PerAppliedSelf + AppraisalReview.CompAppliedSelf + AppraisalReview.ThreeSixtyAppliedSelf, 2, MidpointRounding.AwayFromZero).ToString("F2", CultureInfo.InvariantCulture);
+                                                                    @if (@result != "0.00")
+                                                                    {
+                                                                        <span>@result</span>
+                                                                    }
+                                                                }
+                                                            </td>
+                                                            <td>
+                                                                @{
+                                                                    string result1 = Math.Round(AppraisalReview.PerAppliedMgr + AppraisalReview.CompAppliedMgr + AppraisalReview.ThreeSixtyAppliedMgr, 2, MidpointRounding.AwayFromZero).ToString("F2", CultureInfo.InvariantCulture);
+                                                                    @if (@result1 != "0.00")
+                                                                    {
+                                                                        <span>@result1</span>
+                                                                    }
+                                                                }
+                                                            </td>
+                                                            <td></td>
+                                                        </tr>
+                                                    </tfoot>
+                                                </table>
+                                            </div>
+                                            @if (!string.IsNullOrEmpty(Moderaterating))
+                                            {
+                                                <div class="row">
+                                                    <table style="width:50%;margin-top:-2%;font-size: 12px;color: black;">
+                                                        <tr>
+                                                            <td style="text-align:left;color:black;width: 40%;"> Moderated Score</td>
+                                                            <td style="text-align:left">
+                                                                @Moderaterating
+                                                            </td>
+                                                            <td></td>
+                                                            <td></td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="text-align:left;color:black;width: 40%;"> Reason</td>
+                                                            <td style="text-align:left">
+                                                                @ModerateComment
+                                                            </td>
+                                                            <td></td>
+                                                            <td></td>
+                                                        </tr>
+                                                    </table>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="">
+                                        <table class="mt-2 is_dataTable" width="100%">
+                                            <tr>
+                                                <td style="background-color:var(--secondbanner) !important;color:white; width:10%">Section @Sectionsequence[0]- Performance</td>
+                                                <td style="width:100%; text-align: -webkit-right;">
+                                                    <table width="200">
+                                                        <tr>
+                                                            <td colspan="@PerformanceDescriptorList.Count" style="background-color:var(--secondbanner) !important;color:white;">Rating Scale</td>
+                                                        </tr>
+                                                        <tr>
+                                                            @foreach (var item in PerformanceDescriptorList)
+                                                            {
+                                                                <td style="background-color:@item.Color;text-align: center; color: @item.FColor;">
+                                                                    @if (@item.Value == 0)
+                                                                    {
+                                                                        <span>NA</span>
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        @item.Value
+                                                                    }
+                                                                </td>
+                                                            }
+                                                        </tr>
+                                                    </table>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                    <div class="">
+                                        <table class="mt-2 table table-bordered is_datatable" id="PerformanceContractTable">
+                                            <thead>
+                                                <tr style="background-color:var(--secondbanner) !important;color:white;">
+                                                    @{
+                                                        int i = 1;
+                                                        foreach (var item in colList.Where(x => x.Active == true).ToList())
+                                                        {
+                                                            <th>@item.ColName</th>
+                                                            if (i == 1)
+                                                            {
+
+                                                                @if (!IsVisible(1))
+                                                                {
+                                                                    <th>Order</th>
+                                                                }
+                                                            }
+                                                            if (i == 2)
+                                                            {
+                                                                @if (!IsVisible(2))
+                                                                {
+                                                                    <th>Order</th>
+                                                                }
+                                                            }
+                                                            i++;
+                                                        }
+                                                    }
+                                                    <th class="headerClass">Self Rating & Comment</th>
+                                                    <th class="headerClass">Manager Rating & Comment</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody style="background-color: white;color: #674b4b; font-size: 12px;">
+                                                @{
+                                                    int KPACounter = 1; // Global KPAName counter for groups
+                                                }
+                                                @foreach (var itemP in newkpalist.GroupBy(x => x.KPAID).ToList())
+                                                {
+                                                    int KPIOrderCounter = 1;
+                                                    var data = newkpalist.Where(x => x.KPAID == itemP.Key).ToList();
+                                                    @foreach (var item in data)
+                                                    {
+                                                        item.KPAOrder = KPACounter;
+                                                        // For every row, assign the KPI order (or ObjectiveOrder)
+                                                        item.ObjectiveOrder = KPIOrderCounter;
+
+                                                        string weightStyle1 = @WeightingColor(item.KPIWeighting);
+                                                        string Managerstyle = IsManager ? "" : "pointer-events: none;";
+                                                        string EmployeeStyle = IsManager ? "pointer-events: none;" : "";
+                                                        <tr>
+                                                            <td width="200">
+                                                                @if (item.IsKPAVisible)
+                                                                {
+                                                                    @item.KPA
+                                                                }
+                                                            </td>
+                                                            <td width="3%" style="text-align:center;">
+                                                                @if (item.IsKPAVisible)
+                                                                {
+                                                                    @item.KPAOrder
+                                                                }
+                                                            </td>
+
+                                                            @if (!IsVisible(2))
+                                                            {
+
+
+                                                                <td class="tbvlm" width="17%">
+                                                                    @if (item.IsKPIVisible)
+                                                                    {
+                                                                        @item.Objective
+                                                                    }
+                                                                </td>
+                                                                <td class="tbvlm" style="width:3%;text-align:center;">
+                                                                    @if (item.IsKPIVisible)
+                                                                    {
+                                                                        @item.ObjectiveOrder
+                                                                    }
+                                                                </td>
+                                                            }
+                                                            @if (!IsVisible(3))
+                                                            {
+                                                                <td class="tbvlm" width="20%">@item.Measures</td>
+                                                            }
+                                                            @if (!IsVisible(4))
+                                                            {
+                                                                <td class="tbvlm" width="8%">
+                                                                    @{
+                                                                        var values = CategoryList.Where(x => x.Id == item.CategoryId).FirstOrDefault();
+                                                                        if (values != null)
+                                                                        {
+                                                                            @values.Value
+                                                                        }
+                                                                    }
+                                                                </td>
+                                                            }
+                                                            @if (!IsVisible(5))
+                                                            {
+                                                                <td class="tbvlm" width="8%">@item.ScorecardElementValue</td>
+                                                            }
+
+                                                            @if (!IsVisible(6))
+                                                            {
+                                                                <td class="tbvlm" style="@weightStyle1">@item.KPIWeighting</td>
+                                                            }
+                                                            <td style="@EmployeeStyle" width="15%">
+                                                                <table width="100%" class="rating-container">
+                                                                    <tr>
+                                                                        @foreach (var itemDesc in PerformanceDescriptorList)
+                                                                        {
+                                                                            if (item.isApplied == true && item.AppliedRating == itemDesc.Value)
+                                                                            {
+                                                                                <td style="background-color:white;text-align: center; font-size:12px;color:@itemDesc.FColor;background-color:@itemDesc.Color;">
+                                                                                    @itemDesc.Value
+                                                                                </td>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <td style="background-color:white;text-align: center; font-size:12px;color:black;">
+                                                                                    @itemDesc.Value
+                                                                                </td>
+                                                                            }
+                                                                        }
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td colspan="@PerformanceDescriptorList.Count" class="tdstyle">
+                                                                            @item.SelfComment
+                                                                        </td>
+                                                                    </tr>
+                                                                </table>
+                                                            </td>
+                                                            <td style="@Managerstyle" width="15%">
+                                                                <table width="100%" class="rating-container">
+                                                                    <tr>
+                                                                        @foreach (var itemDesc in PerformanceDescriptorList)
+                                                                        {
+                                                                            if (item.isManager == true && item.AppliedManagerRating == itemDesc.Value)
+                                                                            {
+                                                                                <td style="background-color:white;text-align: center;font-size:12px; color:@itemDesc.FColor;background-color:@itemDesc.Color;">
+                                                                                    @itemDesc.Value
+                                                                                </td>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <td style="background-color:white;text-align: center;font-size:12px; color:black;">
+                                                                                    @itemDesc.Value
+                                                                                </td>
+                                                                            }
+                                                                        }
+                                                                    </tr>
+                                                                    <tr>
+                                                                        <td colspan="@PerformanceDescriptorList.Count" class="tdstyle">
+                                                                            @item.ManagerComment
+                                                                        </td>
+                                                                    </tr>
+                                                                </table>
+                                                            </td>
+                                                        </tr>
+                                                        KPIOrderCounter++;
+                                                    }
+                                                    KPACounter++;
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <div class="">
+                                        <table class="mt-2 is_datatable px-2" hidden="@isValuesBehavhidden">
+                                            <tr>
+                                                <td class="p-2 responsive-td">
+                                                    Section @Sectionsequence[1] - Values/Behavioural competence
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                    <div class="">
+                                        <table class="table table-bordered e-table tableLinked is_datatable px-2" width="100%" hidden="@isValuesBehavhidden" id="BehaviouralRatingTable">
+                                            <thead>
+                                                <tr class="is_hidden" style="background-color: var(--secondbanner) !important; color: white;">
+                                                    <th style="width:15%">@Lableval1</th>
+                                                    <th style="width:45%">Performance Descriptor</th>
+                                                    <th style="width:20%">Self Rating</th>
+                                                    <th style="width:20%">Manager Rating</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var item in BehaviouralList)
+                                                {
+                                                    string Managerstyle = IsManager ? "" : "pointer-events: none;";
+                                                    string EmployeeStyle = IsManager ? "pointer-events: none;" : "";
+                                                    <tr>
+                                                        <td style="width:15%; font-size:12px; padding: 0;">
+                                                            <div style="background-color: var(--secondbanner) !important; color: white; padding: 0.25rem; font-size: 12px; height: 28px;">
+                                                                @Lableval1:
+                                                            </div>
+                                                            <div class="custom_value" style="padding: 0.25rem;">
+                                                                @Lableval2:
+                                                            </div>
+                                                        </td>
+                                                        <td style="width:45%; padding: 0;">
+                                                            <div style="background-color: var(--secondbanner) !important; color: white; padding: 0.25rem; font-size: 12px; height: 28px;">
+                                                                @item.PerformanceDescriptor
+                                                            </div>
+                                                            <div class="custom_value" style="padding: 0.25rem;">
+                                                                <SfTextBox Multiline=true @bind-Value=@item.Description CssClass="css-fontSize" Width="100%"></SfTextBox>
+                                                            </div>
+                                                        </td>
+
+                                                        <td style="@EmployeeStyle;background-color: white !important;width:20%;">
+                                                            <div class="rating-container">
+                                                                <table width="100%" >
+                                                                    <tr>
+                                                                        @foreach (var itemDesc in BehaviouralRatinglist)
+                                                                        {
+                                                                            if (item.isApplied == true && item.AppliedRating == itemDesc.Value)
+                                                                            {
+                                                                                <td style="font-size:12px;background-color:white;text-align: center; color:@itemDesc.FColor;background-color:@itemDesc.Color;">
+                                                                                    @itemDesc.Value
+                                                                                </td>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <td style="font-size:12px;background-color:white;text-align: center; color:black;">
+                                                                                    @itemDesc.Value
+                                                                                </td>
+                                                                            }
+                                                                        }
+                                                                    </tr>
+                                                                </table>
+                                                            </div>
+                                                            <div class="custom_value">
+                                                                <table width="100%">
+                                                                    <tr>
+                                                                        <td colspan="@BehaviouralRatinglist.Count">
+                                                                            <SfTextBox Multiline=true Width="100%" CssClass="css-fontSize" Placeholder="Self Comment.." @bind-Value=@item.SelfComment></SfTextBox>
+                                                                        </td>
+                                                                    </tr>
+                                                                </table>
+                                                            </div>
+                                                        </td>
+                                                        <td style="@Managerstyle;background-color: white !important;width:20%;">
+                                                            <div class="rating-container">
+                                                                <table width="100%" >
+                                                                    <tr>
+                                                                        @foreach (var itemDesc in BehaviouralRatinglist)
+                                                                        {
+                                                                            if (item.isManager == true && item.AppliedManagerRating == itemDesc.Value)
+                                                                            {
+                                                                                <td style="font-size:12px;background-color:white;text-align: center; color:@itemDesc.FColor;background-color:@itemDesc.Color;">
+                                                                                    @itemDesc.Value
+                                                                                </td>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <td style="font-size:12px;background-color:white;text-align: center; color:black;">
+                                                                                    @itemDesc.Value
+                                                                                </td>
+                                                                            }
+                                                                        }
+                                                                    </tr>
+                                                                </table>
+                                                            </div>
+
+                                                            <div class="custom_value">
+                                                                <table width="100%">
+                                                                    <tr>
+                                                                        <td colspan="@BehaviouralRatinglist.Count">
+                                                                            <SfTextBox Multiline=true Width="100%" CssClass="css-fontSize" Placeholder="Manager Comment.." @bind-Value=@item.ManagerComment></SfTextBox>
+                                                                        </td>
+                                                                    </tr>
+                                                                </table>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+
+                                    <div class="mt-2">
+                                        <div class="heading_wrap mb-2">Section @Sectionsequence[2] - Development Plan</div>
+                                        <table class="table table-bordered e-table tableLinked is_datatable px-2" style="width: 100%; border-collapse: collapse;" id="DevelopmentPlanTable">
+                                            <thead>
+                                                <tr style="background-color: var(--secondbanner) !important; color: white;">
+                                                    <th style="width: 35%; text-align: left;">Learning Activity</th>
+                                                    <th style="width: 25%; text-align: center;">Start Date</th>
+                                                    <th style="width: 25%; text-align: center;">Est. Completion Date</th>
+                                                    <th style="width: 15%; text-align: center;">Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody style="background-color: white;color: #674b4b; font-size: 12px;">
+                                                @foreach (var item in developmentPlanList)
+                                                {
+                                                    <tr>
+                                                        <td style="text-align: left;">@item.LearningActivity</td>
+                                                        <td style="text-align: center;">@item.StartDate</td>
+                                                        <td style="text-align: center;">@item.EstimatedDate</td>
+                                                        <td style="text-align: center;">@statusList.FirstOrDefault(x => x.Id == item.StatusId)?.Value</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <!--EmployeePerception-->
+                                    @if (EmployeeSelfReviewId != Guid.Empty && IsPerceptionIncluded)
+                                    {
+                                        <table class="mt-2">
+                                            <tr>
+                                                <td style="background-color:var(--secondbanner) !important;color:white; width:75%">Section @Sectionsequence[3]- Do I feel Valued? <p class="pcls">(Note this is an anonymous survey your selection will not be revealed to anyone else)</p></td>
+                                                <td style=" width:25%"></td>
+                                            </tr>
+                                        </table>
+                                        <table class="mt-2">
+                                            <tr>
+                                                <td width="100%" colspan="2">
+                                                    @{
+                                                        @Perceptionlist.Where(x => x.Id == PerceptionId).FirstOrDefault()?.Description
+                                                        ;
+                                                    }
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    }
+                                    <div class="heading_wrap mt-2">
+                                        Employee Overall Comment
+                                    </div>
+                                    <table class="mt-2">
+                                        <tr>
+                                            <td width="100%" colspan="2">
+                                                @{
+                                                    @EmployeeComment
+                                                }
+                                            </td>
+                                        </tr>
+                                    </table>
+
+                                    <div class="heading_wrap mt-2">
+                                        Manager Overall Comment
+                                    </div>
+                                    <table class="mt-2">
+                                        <tr>
+                                            <td width="100%" colspan="2">
+                                                @{
+                                                    @ManagerComment
+                                                }
+                                            </td>
+                                        </tr>
+                                    </table>
+
+                                    <!--End of Employee Perception-->
+                                    @if (!IsFileLoading)
+                                    {
+                                        <div class="row mt-3" hidden="@IsFileLoading">
+                                            <table class="table" style="padding: 1.2rem 1.2rem !important;background-color:white !important;color:black;">
+                                                <tr>
+
+                                                    <td width="50%" rowspan="@EmployeeEvidences.Count()">
+                                                        <table width="100%">
+                                                            @if (EmployeeEvidences.Any())
+                                                            {
+                                                                <tr style="border-bottom: 1px dashed var(--powderblue);">
+                                                                    <td>File Name</td>
+                                                                    <td colspan="2">
+                                                                        Action
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                            @foreach (var item in EmployeeEvidences)
+                                                            {
+                                                                <tr style="border-bottom: 1px dashed var(--powderblue);">
+                                                                    <td>@item.OriginalFileName</td>
+                                                                    <td>
+                                                                        <a @onclick="() => DownloadFileNow(item)" style="cursor:pointer"><SfIcon Name="IconName.Download" Size="IconSize.Large"></SfIcon></a>
+                                                                    </td>
+                                                                    <td></td>
+                                                                </tr>
+                                                            }
+                                                        </table>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                            <div class="col-md-3">
+                                            </div>
+                                            <div class="col-md-3">
+                                            </div>
+                                        </div>
+                                    }
+                                    <div class="mt-2" style="display: block;padding: 2px;margin: 0px;">
+                                        <div class="signatureFlex">
+                                            <div class="d-flex">
+                                                <h6 class="mb-0 signatureHeading">Signed Employee</h6>
+                                                <div class="" style="width:250px;border-bottom: 1px dashed #000000;"></div>
+                                            </div>
+                                            <div class="signatureInsideFlex">
+                                                <h6 class="mb-0 signatureHeadingDate">Date</h6>
+                                                <div style="width:250px;border-bottom: 1px dashed #000000;"></div>
+                                            </div>
+                                        </div>
+                                        <div class="signatureFlex">
+                                            <div class="d-flex">
+                                                <h6 class="mb-0 signatureHeading">Signed Manager</h6>
+                                                <div class="" style="width:250px;border-bottom: 1px dashed #000000;"></div>
+                                            </div>
+                                            <div class="signatureInsideFlex">
+                                                <h6 class="mb-0 signatureHeadingDate">Date</h6>
+                                                <div style="width:250px;border-bottom: 1px dashed #000000;"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <span>This employee is not yet assigned to a performance contract</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+<div class="col-lg-4 control-section">
+    <SfToast @ref="ToastObj" ID="toast_type">
+        <ToastPosition X="@ToastPosition"></ToastPosition>
+    </SfToast>
+</div>
+@if (IsLoadingExcel)
+{
+    <SfSpinner Size="80" Label="Generating Excel..." Type="SpinnerType.Bootstrap5" Visible="@IsLoadingExcel"></SfSpinner>
+}
+
+@code {
+    [CascadingParameter(Name = "loggedInUser")]
+    public LoggedInUser? loggedInUser
+    {
+        get; set;
+    }
+
+    [CascadingParameter(Name = "currentClient")]
+    public CurrentClient? currentClient
+    {
+        get; set;
+    }
+
+    [CascadingParameter(Name = "currentRole")]
+    public CurrentRole currentRole
+    {
+        get; set;
+    }
+
+
+    [Parameter]
+    public Guid EmployeeSelfReviewId
+    {
+        get; set;
+    }
+    [Parameter]
+    public int AppraisalDateLinkedId
+    {
+        get; set;
+    }
+    [Parameter]
+    public bool Back
+    {
+        get; set;
+    }
+    [Parameter]
+    public Guid departmentId
+    {
+        get; set;
+    }
+    [Parameter]
+    public int OrgLevel
+    {
+        get; set;
+    }
+
+    [CascadingParameter(Name = "userRolesAndPermissions")]
+    public UserRolesAndPermissions? userRolesAndPermissions
+    {
+        get; set;
+    }
+    public PerfParameter param
+    {
+        get; set;
+    }
+    private bool isNotLoaded { get; set; } = true;
+    bool isLoading { get; set; } = false;
+    private string PrintAreaDiv { get; set; } = "PrintAreaDiv";
+    ReportBase? reportBase = new ReportBase();
+    ReportBase.ParamenterPosition positionOfParameters = ParamenterPosition.BelowReportTitle;
+    Dictionary<string, object> parameterPass = new Dictionary<string, object>();
+
+    public List<PerformanceDescriptorModel> PerformanceDescriptorList = new List<PerformanceDescriptorModel>();
+    public List<PerformanceDescriptorModel> BehaviouralRatinglist = new List<PerformanceDescriptorModel>();
+    public List<EmpEmployee> employeeList = new List<EmpEmployee>();
+    private List<ToastModel> Toast = new List<ToastModel>();
+    public List<BehaviouralModel> BehaviouralList = new List<BehaviouralModel>();
+    public List<PerformanceModel> kpalistrec = new List<PerformanceModel>();
+    public List<DropdownModel> ScoredCardList = new List<DropdownModel>();
+    public List<DropdownModel> CategoryList = new List<DropdownModel>();
+    public List<StatusDropdownModel> statusList = new List<StatusDropdownModel>();
+    public List<ColoumnModel> colList = new List<ColoumnModel>();
+    public List<PerfWeightingImportance> weightingImportant = new List<PerfWeightingImportance>();
+    public List<KPAObjectiveModel> newkpalist = new List<KPAObjectiveModel>();
+    public List<DevelopmentPlanModel> developmentPlanList = new List<DevelopmentPlanModel>();
+    List<EmployeePerceptionModel> Perceptionlist = new List<EmployeePerceptionModel>();
+    public int PerceptionId { get; set; } = 0;
+    public List<EvidenceFileModel> EmployeeEvidences { get; set; } = new();
+    List<LrActivity> lrActivity = new List<LrActivity>();
+    public bool IsAutoSave { get; set; } = false;
+    public bool IsbuttonsEnable { get; set; } = false;
+    public bool IsFileLoading { get; set; } = false;
+    /*Toaster Initiate here*/
+    public List<StackedBarChartData> ChartPoints = new List<StackedBarChartData>();
+    string color = string.Empty;
+
+    /*Toaster Initiate here*/
+    public string EmployeeComment { get; set; } = "";
+    public string ManagerComment { get; set; } = "";
+    List<UploadFiles> selectedFiles = new List<UploadFiles>();
+    SfToast ToastObj;
+    SfUploader UploadFilesObj;
+    private string ToastPosition = "Right";
+    public string PositionText { get; set; } = string.Empty;
+
+    public string ReportsTo { get; set; } = string.Empty;
+    public bool ishiddedncontext { get; set; } = true;
+    public bool IsPerceptionIncluded { get; set; } = false;
+    public bool IsLoadingExcel { get; set; } = false;
+    private DepartmentLabel? label;
+    private Guid gClientId;
+    private Guid jobId { get; set; }
+    private Guid employeeId { get; set; }
+    private Guid? structureId { get; set; }
+    private string EmployeeName { get; set; }
+    private bool IsManager { get; set; } = false;
+    private double SelfReview { get; set; } = 0.00;
+    private double ManagerReview { get; set; } = 0.00;
+    int appraisalID = 0;
+    public bool IsChartShown { get; set; } = true;
+    public string MaxDescripter { get; set; } = string.Empty;
+    private List<AppraisalDateModel> AppraisalDateList { get; set; } = new List<AppraisalDateModel>();
+    public string Lableval1 = string.Empty;
+    public string Lableval2 = string.Empty;
+    public bool IsModerated = false;
+    public string Moderaterating { get; set; }
+    public string ModerateComment { get; set; }
+    private bool isValuesBehavhidden { get; set; } = true;
+    private string[] Sectionsequence = new string[] { "A", "B", "B", "D" };
+    public bool IsModerationButtonON { get; set; } = true;
+    public bool IsModerationtxtEnable { get; set; } = false;
+    double MaximumDescriptor = 0;
+    SetupParam setupParam = new SetupParam();
+    public bool IsLoading { get; set; } = false;
+    public bool IncludeTerminated { get; set; } = false;
+    private Guid? selectedEmployeeID { get; set; } = null;
+
+    private Tenant tenant { get; set; }
+    List<Cus360ReportModel> Employee360Data = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        tenant = (Tenant)UserService.Tenant;
+
+        try
+        {
+            IsLoading = true;
+            StateHasChanged();
+
+            gClientId = loggedInUser.CurrentClientID;
+            InitiliazeToaster();
+            // Get a database context
+            using (var dbContext = DbFactory.CreateDbContext())
+            {
+                employeeList = await dbContext.EmpEmployees.Where(x => x.ClientId == gClientId).OrderBy(y => y.Surname).ThenBy(x => x.FirstNames).ToListAsync();
+                InitiliazeAppraisalView();
+                await BindDropDownsList();
+                weightingImportant = await dbContext.PerfWeightingImportances.ToListAsync();
+
+                var dbcolList = await dbContext.PerfTerminologies.ToListAsync();
+                int i = 1;
+                foreach (var item in dbcolList)
+                {
+                    colList.Add(new ColoumnModel
+                        {
+                            ColName = item.Name,
+                            Sequence = i, // Adding 1 to start the sequence from 1
+                            Active = item.Include
+                        });
+                    i++;
+                }
+                var paramRc = await dbContext.PerfParameters.FirstOrDefaultAsync();
+                if (paramRc != null)
+                {
+                    param = paramRc;
+                    IsModerated = paramRc.IncludeModeration;
+                    if (paramRc.RatioComp != null && paramRc.RatioComp != 0)
+                    {
+                        isValuesBehavhidden = false;
+                        Sectionsequence[2] = "C";
+                    }
+                    IsPerceptionIncluded = paramRc.IncludeEmployeePerception;
+                }
+
+                /*Get Appraisal ID*/
+                AppraisalDateList = await dbContext.PerfAppraisalDates
+                    .Where(x => x.Active)
+                    .OrderByDescending(x => x.Id)
+                    .Select(x => new AppraisalDateModel
+                        {
+                            DateString = x.StartDate.ToString("dd MMM yyyy") + " to " + x.EndDate.ToString("dd MMM yyyy"),
+                            Id = x.Id
+                        }).Take(5).ToListAsync();
+
+                if (AppraisalDateLinkedId != 0)
+                {
+                    appraisalID = AppraisalDateLinkedId;
+                }
+                else
+                {
+                    if (AppraisalDateList.FirstOrDefault() != null)
+                    {
+                        appraisalID = AppraisalDateList.FirstOrDefault().Id;
+                    }
+                }
+
+                IsManager = true;
+                var labels = await dbContext.PerfLableNames.Take(2).ToListAsync();
+                if (labels.Count > 0)
+                {
+                    Lableval1 = labels[0]?.LableText;
+                }
+                if (labels.Count > 1)
+                {
+                    Lableval2 = labels[1]?.LableText;
+                }
+                await GetPerformanceDescriptorList();
+                await GetValueBehaviouralCompetenceList();
+                await GetEmployeePerceptionDefault();
+                await GetDevelopmentPlan();
+
+                MaximumDescriptor = Convert.ToDouble(PerformanceDescriptorList.Where(x => x.Value != 0).Count());
+                if (EmployeeSelfReviewId != Guid.Empty)
+                {
+                    employeeId = EmployeeSelfReviewId;
+                    IsManager = false;
+                    await GetEmployeeInstance(employeeId);
+                }
+                else
+                {
+                    IsManager = true;
+                }
+                if (userRolesAndPermissions.Roles.MasterUser)
+                {
+                    IsModerationButtonON = false;
+                    IsModerationtxtEnable = true;
+                }
+
+                IsLoading = false;
+                StateHasChanged();
+
+
+                if (EmployeeSelfReviewId != Guid.Empty)
+                {
+
+
+                    await Task.Delay(2000);
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "PerformanceContractTable");
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "RatingDescriptor");
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "AppraisalMeasureTable");
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "DevelopmentPlanTable");
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "BehaviouralRatingTable");
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "DocumentDataTable");
+
+                    StateHasChanged();
+                }
+
+
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, $"UserID: {loggedInUser.AzureObjectID}, ClientID: {gClientId}, And error occured on IndividualPerformanceReport.OnInitializedAsync");
+            throw;
+        }
+    }
+
+    public async Task Run()
+    {
+        await ShowParameters();
+    }
+
+    private async Task GoBack()
+    {
+        NavigationManager.NavigateTo($"PerformanceDepartmentSummaryReport/{true}");
+    }
+
+    public async Task ShowParameters()
+    {
+        // Setup the parameter dictionary to pass parameters back to ReportBase
+        parameterPass = new Dictionary<string, object>();
+        parameterPass.Add("FilterName", "");
+        isNotLoaded = true;
+    }
+
+    public async Task GetDevelopmentPlan()
+    {
+        developmentPlanList = new List<DevelopmentPlanModel>();
+        using (var context = DbFactory.CreateDbContext())
+        {
+            var plans = await context.PerfEmployeeDevelopmentPlans.Where(x => x.EmployeeId == employeeId && x.Active == true).ToListAsync();
+            developmentPlanList = plans.Select(item => new DevelopmentPlanModel
+                {
+                    Id = item.Id,
+                    StartDate = item.StartDate,
+                    EstimatedDate = item.EstimatedCompletionDate,
+                    LearningActivity = item.LearningActivity,
+                    StatusId = item.StatusType,
+                    Status = statusList.FirstOrDefault(x => x.Id == item.StatusType)?.Value ?? ""
+                }).ToList();
+        }
+    }
+
+    private void OnIncludeTerminatedChanged(Microsoft.AspNetCore.Components.ChangeEventArgs args)
+    {
+        IncludeTerminated = (bool)args.Value;
+    }
+
+    public void OnChange(Syncfusion.Blazor.Inputs.UploadChangeEventArgs args)
+    {
+        foreach (var file in args.Files)
+        {
+            if (file.FileInfo != null && file.File != null)
+            {
+                selectedFiles.Add(file);
+            }
+        }
+    }
+
+    private async Task ApplyPerformanceValues(Guid employeeId, int appraisalDateId)
+    {
+        AppraisalReview.PerAppliedSelf = 0.00;
+        AppraisalReview.PerAppliedMgr = 0.00;
+        AppraisalReview.PerfSelfReview = string.Empty;
+        AppraisalReview.PerfManagerReview = string.Empty;
+
+        AppraisalReview.PerfRatio = setupParam?.RatioPerf + "%";
+
+        using (var dbContext = DbFactory.CreateDbContext())
+        {
+            var performanceList = await dbContext.PerfEmployeePerformances
+                                .Where(x => x.EmployeeId == employeeId && x.AppraisalDateId == appraisalDateId && x.Active)
+                                .ToListAsync();
+
+            if (performanceList is not null && performanceList.Count > 0)
+            {
+                int weightTotal = performanceList.Where(x => x.SelfRating != 0).Sum(x => x.Kpiweight);
+                List<decimal> weightedScores = performanceList.Where(x => x.SelfRating != 0).Select(x => Convert.ToDecimal(x.SelfRating ?? 0) * (Convert.ToDecimal(x.Kpiweight) / Convert.ToDecimal(weightTotal))).ToList();
+                decimal selfReview = weightedScores.Sum() * Convert.ToDecimal(((float)(setupParam.RatioPerf ?? 0)) / 100);
+
+                AppraisalReview.PerfSelfReview = weightedScores.Sum().ToString("F2", CultureInfo.InvariantCulture);
+                AppraisalReview.PerAppliedSelf = (double)selfReview;
+
+                weightTotal = performanceList.Where(x => x.ManagerRating != 0).Sum(x => x.Kpiweight);
+                weightedScores = performanceList.Where(x => x.ManagerRating != 0).Select(x => Convert.ToDecimal(x.ManagerRating ?? 0) * (Convert.ToDecimal(x.Kpiweight) / Convert.ToDecimal(weightTotal))).ToList();
+                selfReview = weightedScores.Sum() * Convert.ToDecimal(((float)(setupParam.RatioPerf ?? 0)) / 100);
+
+                AppraisalReview.PerfManagerReview = weightedScores.Sum().ToString("F2", CultureInfo.InvariantCulture);
+                AppraisalReview.PerAppliedMgr = (double)selfReview;
+            }
+        }
+
+        ApplyTotalValues();
+    }
+
+    private void ApplyCompetenceValues(List<PerfEmployeeCompetence> competenceList)
+    {
+        AppraisalReview.CompAppliedSelf = 0.00;
+        AppraisalReview.CompAppliedMgr = 0.00;
+        AppraisalReview.CompSelfReview = string.Empty;
+        AppraisalReview.CompManagerReview = string.Empty;
+        AppraisalReview.CompRatio = setupParam?.RatioComp + "%";
+
+        if (competenceList is not null && competenceList.Count > 0)
+        {
+            var selfRatings = competenceList.Where(x => x.SelfRating != 0).Select(x => Convert.ToDecimal(x.SelfRating ?? 0)).ToList();
+            if (selfRatings.Count > 0)
+            {
+                decimal avg = selfRatings.Average();
+                AppraisalReview.CompSelfReview = avg.ToString("F2", CultureInfo.InvariantCulture);
+                AppraisalReview.CompAppliedSelf = Convert.ToDouble(avg * Convert.ToDecimal(((float)(setupParam.RatioComp ?? 0)) / 100));
+            }
+            var managerRating = competenceList.Where(x => x.ManagerRating != 0).Select(x => Convert.ToDecimal(x.ManagerRating ?? 0)).ToList();
+            if (managerRating.Count > 0)
+            {
+                decimal avg = managerRating.Average();
+                AppraisalReview.CompManagerReview = avg.ToString("F2", CultureInfo.InvariantCulture);
+                AppraisalReview.CompAppliedMgr = Convert.ToDouble(avg * Convert.ToDecimal(((float)(setupParam.RatioComp ?? 0)) / 100));
+            }
+        }
+
+        ApplyTotalValues();
+    }
+
+    private void ApplyThreeSixtyValues()
+    {
+        AppraisalReview.ThreeSixtyAppliedSelf = 0.00;
+        AppraisalReview.ThreeSixtyAppliedMgr = 0.00;
+        AppraisalReview.ThreeSixtySelfReview = string.Empty;
+        AppraisalReview.ThreeSixtyManagerReview = string.Empty;
+
+        if (setupParam?.Ratio360 is null || setupParam.Ratio360 == 0) return;
+        AppraisalReview.ThreeSixtyRatio = $"{setupParam?.Ratio360}%";
+
+        // Placeholder logic for 360 review values
+        // Replace with actual logic to calculate 360 review values
+        if (!Employee360Data.Any()) return;
+
+        var results = Employee360Data.FirstOrDefault(x => x.IsTotal);
+        if (results == null) return;
+
+        AppraisalReview.ThreeSixtySelfReview = results.AvgSelfRating.ToString("F2", CultureInfo.InvariantCulture);
+        AppraisalReview.ThreeSixtyAppliedSelf = Convert.ToDouble(results.AvgSelfRating * Convert.ToDecimal(((float)(setupParam.Ratio360 ?? 0)) / 100));
+
+        AppraisalReview.ThreeSixtyManagerReview = results.AvgExSelfRating.ToString("F2", CultureInfo.InvariantCulture);
+        AppraisalReview.ThreeSixtyAppliedMgr = Convert.ToDouble(results.AvgExSelfRating * Convert.ToDecimal(((float)(setupParam.Ratio360 ?? 0)) / 100));
+
+        ApplyTotalValues();
+    }
+
+    private void ApplyTotalValues()
+    {
+        AppraisalReview.TotalSelfReview = (AppraisalReview.PerAppliedSelf + AppraisalReview.CompAppliedSelf + AppraisalReview.ThreeSixtyAppliedSelf).ToString("F2", CultureInfo.InvariantCulture);
+        AppraisalReview.TotalManagerReview = (AppraisalReview.PerAppliedMgr + AppraisalReview.CompAppliedMgr + AppraisalReview.ThreeSixtyAppliedMgr).ToString("F2", CultureInfo.InvariantCulture);
+    }
+
+    public async Task GetCompetency()
+    {
+        try
+        {
+            using (var dbContext = DbFactory.CreateDbContext())
+            {
+                BehaviouralList = new List<BehaviouralModel>();
+                if (appraisalID != 0)
+                {
+                    var assignedEmployeeCompetency = await dbContext.PerfEmployeeCompetences
+                                                       .Where(x =>
+                                                               x.AppraisalDateId == appraisalID &&
+                                                               x.EmployeeId == employeeId &&
+                                                               x.Active)
+                                                       .ToListAsync();
+
+                    var competenceValueList = await dbContext.PerfCompetenceValues.Where(x => x.Active && x.AppraisalDateId == appraisalID && assignedEmployeeCompetency.Select(y => y.CompetenceValueId).ToList().Contains(x.Id)).ToListAsync();
+                    if (competenceValueList.Any())
+                    {
+                        int i = 1;
+                        var employeeCompetenceList = await dbContext.PerfEmployeeCompetences.Where(x =>
+                                x.EmployeeId == employeeId &&
+                                x.AppraisalDateId == appraisalID &&
+                                x.Active).ToListAsync();
+
+                        ApplyCompetenceValues(employeeCompetenceList);
+
+                        foreach (var item in competenceValueList)
+                        {
+                            var model = new BehaviouralModel()
+                                {
+                                    SequenceNo = i,
+                                    Id = item.Id,
+                                    PerformanceDescriptor = item.Value,
+                                    Description = item.Definition,
+                                    IsIncluded = item.Selected
+                                };
+                            var employeeCompetence = employeeCompetenceList.FirstOrDefault(x => x.CompetenceValueId == item.Id);
+                            if (employeeCompetence != null)
+                            {
+                                if (employeeCompetence.SelfRating != null)
+                                {
+                                    model.isApplied = true;
+                                    model.AppliedRating = Convert.ToInt32(employeeCompetence.SelfRating);
+                                }
+                                if (employeeCompetence.ManagerRating != null)
+                                {
+                                    model.AppliedManagerRating = Convert.ToInt32(employeeCompetence.ManagerRating);
+                                    model.isManager = true;
+                                }
+                                model.SelfComment = employeeCompetence?.SelfRatingComment;
+                                model.ManagerComment = employeeCompetence?.ManagerRatingComment;
+                            }
+                            BehaviouralList.Add(model);
+                            i++;
+                        }
+
+                        foreach (var item in competenceValueList)
+                        {
+                            var model = new BehaviouralModel()
+                                {
+                                    SequenceNo = i,
+                                    Id = item.Id,
+                                    PerformanceDescriptor = item.Value,
+                                    Description = item.Definition,
+                                    IsIncluded = item.Selected
+                                };
+                            var employeeCompetence = employeeCompetenceList.FirstOrDefault(x => x.CompetenceValueId == item.Id);
+                            if (employeeCompetence != null)
+                            {
+                                if (employeeCompetence.SelfRating != null)
+                                {
+                                    model.isApplied = true;
+                                    model.AppliedRating = Convert.ToInt32(employeeCompetence.SelfRating);
+                                    ApplyRatingColorBehav(model, model.AppliedRating);
+                                }
+                                if (employeeCompetence.ManagerRating != null)
+                                {
+                                    model.isManager = true;
+                                    model.AppliedManagerRating = Convert.ToInt32(employeeCompetence.ManagerRating);
+                                    ApplyRatingColorMgrBehav(model, model.AppliedManagerRating);
+                                }
+                            }
+                            i++;
+                        }
+                    }
+                    else
+                    {
+                        AppraisalReview.CompRatio = setupParam?.RatioComp + "%";
+                        AppraisalReview.CompSelfReview = "0.00";
+                        AppraisalReview.CompManagerReview = "0.00";
+                    }
+                }
+                else
+                {
+                    // If there is no active appraisal date, show the toast
+                    await ShowNoActiveAppraisalToast();
+                }
+                UpdatePerformanceGraph();
+            }
+        }
+        catch (Exception Ex)
+        {
+            Log.Error(Ex, $"UserID: {loggedInUser.AzureObjectID}. An error occured on IndividualPerformanceReport.GetCompetency");
+            throw;
+        }
+    }
+
+    private void InitiliazeToaster()
+    {
+        Toast = new List<ToastModel>
+        {
+                new ToastModel{ Title = "Success!", Content="Record Updated Successfully !.", CssClass="e-toast-success", Icon="e-success toast-icons" },
+                new ToastModel{ Title = "Warning!", Content="A Performance Contract has not yet been assigned to this employee and therefore the performance cannot be reviewed. Please contact your administrator.", CssClass="e-toast-warning", Icon="e-warning toast-icons" },
+                new ToastModel{ Title = "Success!", Content="Record removed successfully !.", CssClass="e-toast-success", Icon="e-success toast-icons" },
+                new ToastModel{ Title = "Warning!", Content="Please note that this review has been finalised and no further changes are permitted.", CssClass="e-toast-warning", Icon="e-warning toast-icons" },
+                new ToastModel{ Title = "Warning!", Content="Please enter a valid moderated score value.", CssClass="e-toast-warning", Icon="e-warning toast-icons" },
+                new ToastModel{ Title = "Success!", Content="Self-Review is Submitted !.", CssClass="e-toast-success", Icon="e-success toast-icons" },
+
+             new ToastModel { Title = "Warning!", Content = "This review can not be submitted or finalised because there are missing scores.Please complete all ratings. Please note that 0(zero) should be selected for not applicable ratings.", CssClass = "e-toast-warning", Icon = "e-warning toast-icons" },
+        };
+    }
+
+    private async Task ShowNoActiveAppraisalToast()
+    {
+        await this.ToastObj.ShowAsync(Toast[5]);
+    }
+
+    private async Task EmployeeCombo_ValueChange(Guid? value)
+    {
+        if (value != null)
+        {
+            selectedEmployeeID = value;
+            Moderaterating = string.Empty;
+            ModerateComment = string.Empty;
+            PerceptionId = 0;
+            await GetEmployeeInstance((Guid)value);
+            StateHasChanged();
+
+
+                  await Task.Delay(2000);
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "PerformanceContractTable");
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "RatingDescriptor");
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "AppraisalMeasureTable");
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "DevelopmentPlanTable");
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "BehaviouralRatingTable");
+                    await jsRuntime.InvokeVoidAsync("initializeDataTable", "DocumentDataTable");
+
+                    StateHasChanged();
+         
+        }
+    }
+
+    public async Task GetEmployeeInstance(Guid value)
+    {
+
+        var culture = System.Globalization.CultureInfo.CreateSpecificCulture(System.Threading.Thread.CurrentThread.CurrentCulture.Name);
+        if (culture.NumberFormat.NumberDecimalSeparator != ".")
+        {
+            culture.NumberFormat.NumberDecimalSeparator = ".";
+            culture.NumberFormat.CurrencyDecimalSeparator = ".";
+            culture.NumberFormat.PercentDecimalSeparator = ".";
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = culture;
+            System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = culture;
+
+            Thread.CurrentThread.CurrentCulture = culture;
+            Thread.CurrentThread.CurrentUICulture = culture;
+        }
+
+        ishiddedncontext = true;
+        StateHasChanged();
+        employeeId = (Guid)value;
+
+        ReportsTo = string.Empty;
+        isNotLoaded = false;
+        isLoading = false;
+
+        using (var dbContext = DbFactory.CreateDbContext())
+        {
+            var EmployeeInfo = await dbContext.EmpEmployees.FirstOrDefaultAsync(x => x.Id == employeeId);
+
+            InitiliazeAppraisalView();
+            await GetPerformanceDescriptorList();
+            await GetValueBehaviouralCompetenceList();
+
+            var appraisalDate = await dbContext.PerfAppraisalDates.FirstOrDefaultAsync(x => x.Id == appraisalID);
+            if (appraisalDate != null)
+            {
+                setupParam.RatioPerf = appraisalDate.Kparatio;
+                setupParam.RatioComp = appraisalDate.FactorRatio;
+                setupParam.Ratio360 = appraisalDate.ThreeSixtyRatio;
+            }
+            ishiddedncontext = false;
+            MaxDescripter = PerformanceDescriptorList.Where(x => x.Value != 0).ToList().Count().ToString();
+            await GetCompetency();
+            await GetDevelopmentPlan();
+            await getPerception();
+            var empScore = await dbContext.PerfEmployeeScores.FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.AppraisalDateId == appraisalID);
+            IsbuttonsEnable = false;
+            if (empScore != null)
+            {
+                ModerateComment = empScore.Comment;
+                EmployeeComment = empScore.EmployeeComment;
+                ManagerComment = empScore.ManagerComment;
+
+                if (!string.IsNullOrEmpty(empScore.ModeratedRating.ToString()))
+                    Moderaterating = empScore.ModeratedRating?.ToString("F2", CultureInfo.InvariantCulture);
+
+                if (EmployeeSelfReviewId != Guid.Empty && (empScore.SelfRating != null && empScore.SelfRating != 0))
+                {
+                    PerceptionId = empScore.PerceptionId == null ? 0 : (int)empScore.PerceptionId;
+                    IsbuttonsEnable = true;
+                }
+                if (EmployeeSelfReviewId == Guid.Empty)
+                {
+                    if ((empScore.ManagerRating != null && empScore.ManagerRating != 0))
+                    {
+                        IsbuttonsEnable = true;
+                    }
+                }
+
+                var EmployeePositionInfo = await dbContext.OrgJobPositions.FirstOrDefaultAsync(x => x.Id == empScore.JobPositionId);
+                PositionText = EmployeePositionInfo.Name;
+
+                var ManagerInfo = await dbContext.EmpEmployees.FirstOrDefaultAsync(x => x.Id == empScore.ManagerEmployeeId);
+                if (ManagerInfo != null)
+                {
+                    ReportsTo = ManagerInfo.Surname + " " + ManagerInfo.FirstNames;
+                }
+
+                EmployeeName = EmployeeInfo.Surname + " " + EmployeeInfo.FirstNames;
+                structureId = empScore.OrgStructureId;
+                jobId = empScore.JobId;
+            }
+            else
+            {
+                var EmployeePositionInfo = await dbContext.OrgJobPositions.FirstOrDefaultAsync(x => x.Id == EmployeeInfo.PositionId);
+                PositionText = EmployeePositionInfo?.Name;
+                EmployeeName = EmployeeInfo.Surname + " " + EmployeeInfo.FirstNames;
+                structureId = EmployeeInfo.StructureId;
+
+                var ManagerInfo = await dbContext.EmpEmployees.FirstOrDefaultAsync(x => x.Id == EmployeeInfo.ReportsToId);
+                if (ManagerInfo != null)
+                {
+                    ReportsTo = ManagerInfo.Surname + " " + ManagerInfo.FirstNames;
+                }
+                if (EmployeeInfo.JobId.HasValue)
+                {
+                    jobId = EmployeeInfo.JobId.Value;
+                }
+            }
+        }
+
+        await EmployeeEvidance(employeeId);
+        await GetKPAObjectiveModel();
+        // 360 Ratings
+        if (setupParam.Ratio360 != null && setupParam.Ratio360 != 0)
+        {
+            await GetThreeSixtyReview();
+        }
+        isNotLoaded = false;
+        isLoading = false;
+
+        StateHasChanged();
+    }
+
+    private async Task AppraisalChanged(ChangeEventArgs<int, AppraisalDateModel> args)
+    {
+        isLoading = true;
+        StateHasChanged();
+        PerceptionId = 0;
+        appraisalID = args.ItemData.Id;
+        using (var dbContext = DbFactory.CreateDbContext())
+        {
+            var EmployeeInfo = await dbContext.EmpEmployees.FirstOrDefaultAsync(x => x.Id == employeeId);
+            if (EmployeeInfo != null)
+            {
+                InitiliazeAppraisalView();
+                await GetPerformanceDescriptorList();
+                await GetValueBehaviouralCompetenceList();
+
+                var appraisalDate = await dbContext.PerfAppraisalDates.FirstOrDefaultAsync(x => x.Id == appraisalID);
+                if (appraisalDate != null)
+                {
+                    setupParam.RatioPerf = appraisalDate.Kparatio;
+                    setupParam.RatioComp = appraisalDate.FactorRatio;
+                    setupParam.Ratio360 = appraisalDate.ThreeSixtyRatio;
+                }
+                ishiddedncontext = false;
+                await GetKPAObjectiveModel();
+                await EmployeeEvidance(employeeId);
+                await GetDevelopmentPlan();
+                await GetCompetency();
+
+                // 360 Ratings
+                if (setupParam.Ratio360 != null && setupParam.Ratio360 != 0)
+                {
+                    await GetThreeSixtyReview();
+                }
+
+                IsbuttonsEnable = false;
+
+                MaxDescripter = PerformanceDescriptorList.Where(x => x.Value != 0).ToList().Count().ToString();
+                var empScore = await dbContext.PerfEmployeeScores.FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.AppraisalDateId == appraisalID && (x.SelfRating != null && x.SelfRating != 0) && (x.ManagerRating != null && x.ManagerRating != 0));
+                if (empScore != null)
+                {
+                    jobId = empScore.JobId;
+                    IsbuttonsEnable = true;
+                    await this.ToastObj.ShowAsync(Toast[3]);
+                    var EmployeePositionInfo = await dbContext.OrgJobPositions.FirstOrDefaultAsync(x => x.Id == empScore.JobPositionId);
+                    PositionText = EmployeePositionInfo.Name;
+                    EmployeeName = EmployeeInfo.Surname + " " + EmployeeInfo.FirstNames;
+                    structureId = empScore.OrgStructureId;
+
+                    var ManagerInfo = await dbContext.EmpEmployees.FirstOrDefaultAsync(x => x.Id == empScore.ManagerEmployeeId);
+                    if (ManagerInfo != null)
+                    {
+                        ReportsTo = ManagerInfo.Surname + " " + ManagerInfo.FirstNames;
+                    }
+                }
+                else
+                {
+                    var EmployeePositionInfo = await dbContext.OrgJobPositions.FirstOrDefaultAsync(x => x.Id == EmployeeInfo.PositionId);
+                    PositionText = EmployeePositionInfo?.Name;
+                    EmployeeName = EmployeeInfo.Surname + " " + EmployeeInfo.FirstNames;
+                    structureId = EmployeeInfo.StructureId;
+
+                    var ManagerInfo = await dbContext.EmpEmployees.FirstOrDefaultAsync(x => x.Id == EmployeeInfo.ReportsToId);
+                    if (ManagerInfo != null)
+                    {
+                        ReportsTo = ManagerInfo.Surname + " " + ManagerInfo.FirstNames;
+                    }
+                    if (EmployeeInfo.JobId.HasValue)
+                    {
+                        jobId = EmployeeInfo.JobId.Value;
+                    }
+                }
+
+                isLoading = false;
+                StateHasChanged();
+            }
+        }
+
+        if (selectedEmployeeID is not null)
+        {
+            Moderaterating = string.Empty;
+            ModerateComment = string.Empty;
+            PerceptionId = 0;
+            await GetEmployeeInstance((Guid)selectedEmployeeID);
+            StateHasChanged();
+        }
+    }
+
+    private void ValueChangeHandler(ChangedEventArgs args, KPAObjectiveModel model)
+    {
+        // Here you can customize your code
+        var totalWeighting = newkpalist.Sum(obj => Convert.ToDecimal(obj.KPIWeighting));
+        if (totalWeighting != 100)
+        {
+            model.IsWeightingShown = false;
+            newkpalist.Where(x => x.KPIID == model.KPIID).FirstOrDefault().IsWeightingShown = false;
+        }
+        else
+        {
+            foreach (var item in newkpalist)
+            {
+                item.IsWeightingShown = true;
+            }
+        }
+        StateHasChanged();
+    }
+
+    public async Task BindDropDownsList()
+    {
+        ScoredCardList = new List<DropdownModel>();
+        CategoryList = new List<DropdownModel>();
+        statusList = new List<StatusDropdownModel>();
+
+        using (var dbContext = DbFactory.CreateDbContext())
+        {
+            var scoredCard = await dbContext.PerfOptionValues.Where(x => x.OptionId == 2)
+                .OrderBy(x => x.Sequence)
+                .Select(y => new DropdownModel
+                    {
+                        Id = y.Id,
+                        Value = y.Value
+                    }).ToListAsync();
+            ScoredCardList = scoredCard;
+
+            var category = await dbContext.PerfOptionValues.Where(x => x.OptionId == 1)
+                .OrderBy(x => x.Sequence)
+                .Select(y => new DropdownModel
+                    {
+                        Id = y.Id,
+                        Value = y.Value
+                    }).ToListAsync();
+            CategoryList = category;
+
+            var status = await dbContext.PerfOptionValues.Where(x => x.OptionId == 3)
+                .OrderBy(x => x.Sequence)
+                .Select(y => new StatusDropdownModel
+                    {
+                        Id = y.Id,
+                        Value = y.Value
+                    }).ToListAsync();
+            statusList = status;
+        }
+    }
+    /*Toaster notification initiliazer*/
+
+    public string WeightingColor(int? weightData)
+    {
+        string result = "";
+
+        if (weightData is not null)
+        {
+            int weight = Convert.ToInt32(weightData);
+            string backColor = "white";
+            string fontcolor = "black";
+            // Assuming there is a WeightColor class with properties LowValue and Color
+            var weightColo = weightingImportant.FirstOrDefault(x => x.LowValue <= weight && x.HighValue >= weight);
+
+            if (weightColo != null)
+            {
+                backColor = GetHexColor(weightColo.Color);
+                fontcolor = GetHexColor(weightColo.FontColor);
+            }
+
+            result = $"background-color:{backColor};color:{fontcolor};text-align: center;";
+        }
+        return result;
+    }
+
+    public string WeightingHexColor(int? weightData)
+    {
+        string result = "";
+
+        if (weightData is not null)
+        {
+            int weight = Convert.ToInt32(weightData);
+            string backColor = "#FFFFFF";
+            string fontcolor = "#000000";
+            // Assuming there is a WeightColor class with properties LowValue and Color
+            var weightColo = weightingImportant.FirstOrDefault(x => x.LowValue <= weight && x.HighValue >= weight);
+
+            if (weightColo != null)
+            {
+                backColor = GetHexColor(weightColo.Color);
+                fontcolor = GetHexColor(weightColo.FontColor);
+            }
+
+            result = backColor;
+        }
+
+        return result;
+    }
+
+    public string GetHexColor(int colorValue)
+    {
+        string hexColor1 = colorValue.ToString("X");
+        string hexColor = $"#{hexColor1}";
+        if (colorValue == 0)
+            hexColor = "#000000";
+        else if (colorValue == 255)
+            hexColor = "#FFFFFF";
+        return hexColor;
+    }
+
+    public async Task<string> GetFileBytes(string filepathdata)
+    {
+        var filePath = filepathdata;
+
+        using (var fileInput = new FileStream(filePath, FileMode.Open, FileAccess.Read))
+        {
+            MemoryStream memoryStream = new MemoryStream();
+            await fileInput.CopyToAsync(memoryStream);
+
+            var buffer = memoryStream.ToArray();
+            return Convert.ToBase64String(buffer);
+        }
+    }
+
+    public async Task DownloadFileNow(EvidenceFileModel file)
+    {
+        try
+        {
+            var base64String = await GetFileBytes(file.Name);
+            string Extension = Path.GetExtension(file.OriginalFileName).Replace(".", "");
+            switch (Extension)
+            {
+                case "pdf":
+                    await jsRuntime.InvokeVoidAsync("downloadFile", "application/pdf", base64String, file.OriginalFileName);
+                    break;
+                case "doc":
+                    await jsRuntime.InvokeVoidAsync("downloadFile", "application/msword", base64String, file.OriginalFileName);
+                    break;
+                case "docx":
+                    await jsRuntime.InvokeVoidAsync("downloadFile", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", base64String, file.OriginalFileName);
+                    break;
+                case "xls":
+                    await jsRuntime.InvokeVoidAsync("downloadFile", "application/vnd.ms-excel", base64String, file.OriginalFileName);
+                    break;
+                case "xlsx":
+                    await jsRuntime.InvokeVoidAsync("downloadFile", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", base64String, file.OriginalFileName);
+                    break;
+
+                case "ppt":
+                    await jsRuntime.InvokeVoidAsync("downloadFile", "application/vnd.ms-powerpoint", base64String, file.OriginalFileName);
+                    break;
+                case "pptx":
+                    await jsRuntime.InvokeVoidAsync("downloadFile", "application/vnd.openxmlformats-officedocument.presentationml.presentation", base64String, file.OriginalFileName);
+                    break;
+                case "jpg":
+                    await jsRuntime.InvokeVoidAsync("downloadFile", "image/jpeg", base64String, file.OriginalFileName);
+                    break;
+                case "jpeg":
+                    await jsRuntime.InvokeVoidAsync("downloadFile", "image/jpeg", base64String, file.OriginalFileName);
+                    break;
+            }
+
+            //call javascript function to download the file
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "An error occurred on IndividualPerformanceReport.DownloadFileNow");
+            throw;
+        }
+    }
+
+    public async Task DeleteEvidence(EvidenceFileModel file)
+    {
+        try
+        {
+            bool isConfirmtermination = await DialogService.ConfirmAsync("Are you sure? you want to remove", "Message");
+            if (isConfirmtermination)
+            {
+                using (var dbContext = DbFactory.CreateDbContext())
+                {
+                    var evdFile = await dbContext.PerfEmployeeEvidences.FirstOrDefaultAsync(x => x.Id == file.Id);
+                    if (evdFile != null)
+                    {
+                        evdFile.Active = false;
+                        dbContext.Entry(evdFile).State = EntityState.Modified;
+                        await dbContext.SaveChangesAsync();
+                    }
+                }
+                await EmployeeEvidance(employeeId);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "An error occurred on IndividualPerformanceReport.DeleteEvidence");
+            throw;
+        }
+    }
+
+    public bool IsVisible(int colNo)
+    {
+        bool result = true;
+        var CurrentElement = colList.Where(x => x.Sequence == colNo).FirstOrDefault();
+        if (CurrentElement != null && CurrentElement.Active == true)
+        {
+            result = false;
+        }
+        else
+        {
+            result = true;
+        }
+        return result;
+    }
+
+    public void ApplyRatingColor(KPAObjectiveModel item, Guid KPAId, Guid kpiid, int? vl)
+    {
+        item.isApplied = true;
+        item.AppliedRating = vl;
+        PerformaceCalCulator();
+        StateHasChanged();
+    }
+
+    public void ApplyRatingColorMgr(KPAObjectiveModel item, Guid KPAId, Guid kpiid, int? vl)
+    {
+        item.isManager = true;
+        item.AppliedManagerRating = vl;
+        // PerformaceCalCulatorManager();
+        StateHasChanged();
+    }
+
+    public void ApplyRatingColorBehav(BehaviouralModel item, int vl)
+    {
+        try
+        {
+            item.isApplied = true;
+            item.AppliedRating = vl;
+
+            double averageRating = BehaviouralList.Where(x => x.AppliedRating != 0).Select(x => x.AppliedRating).DefaultIfEmpty().Average();
+
+            var conversionPerc = averageRating / BehaviouralRatinglist.Where(x => x.Value != 0).ToList().Count;
+            //var actualcompself = ((conversionPerc * BehaviouralRatinglist.Where(x => x.Value != 0).ToList().Count) * param.RatioComp) / 100;
+
+            int performanceScale = PerformanceDescriptorList.Where(x => x.Value != 0).ToList().Count;
+            double actualSelf = (conversionPerc * performanceScale);
+            var compappliedselfval = (actualSelf * setupParam.RatioComp) / 100;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "An error occurred on IndividualPerformanceReport.ApplyRatingColorBehav");
+            throw;
+        }
+    }
+
+    public void ApplyRatingColorMgrBehav(BehaviouralModel item, int vl)
+    {
+        try
+        {
+            item.isManager = true;
+            item.AppliedManagerRating = vl;
+
+            double averageRating = BehaviouralList.Where(x => x.AppliedManagerRating != 0).Select(x => x.AppliedManagerRating).DefaultIfEmpty().Average();
+
+            var conversionPerc = averageRating / BehaviouralRatinglist.Where(x => x.Value != 0).ToList().Count;
+            int performanceScale = PerformanceDescriptorList.Where(x => x.Value != 0).ToList().Count;
+            double actualSelf = (conversionPerc * performanceScale);
+            var actualcompself = (actualSelf * setupParam.RatioComp) / 100;
+
+            //StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "An error occurred on IndividualPerformanceReport.ApplyRatingColorMgrBehav");
+            throw;
+        }
+    }
+
+    public async Task GetKPAObjectiveModel()
+    {
+        try
+        {
+            await ApplyPerformanceValues(employeeId, appraisalID);
+
+            newkpalist = new List<KPAObjectiveModel>();
+            var UpdatedList = new List<KPAObjectiveModel>();
+            List<KPAObjectiveModel> datalist = new List<KPAObjectiveModel>();
+            using (var dbContext = DbFactory.CreateDbContext())
+            {
+                // Create a dictionary to store unique KPAs and their count
+                newkpalist = await dbContext.Performance_EmployeeKPAObjective(employeeId, 1, gClientId, appraisalID);
+                if (newkpalist != null && newkpalist.Count > 0)
+                {
+                    var dbModelJobKPAlist = await dbContext.PerfEmployeePerformances.Where(x => newkpalist.Select(y => y.KPAID).ToList().Contains(x.Kpaid) && newkpalist.Select(y => y.KPIID).ToList().Contains(x.Kpiid) && x.EmployeeId == employeeId && x.AppraisalDateId == appraisalID).ToListAsync();
+                    foreach (var item in newkpalist)
+                    {
+                        var dbModelJobKPA = dbModelJobKPAlist.Where(x => x.Kpaid == item.KPAID && x.EmployeeId == employeeId && x.Kpiid == item.KPIID && x.AppraisalDateId == appraisalID).FirstOrDefault();
+                        if (dbModelJobKPA != null)
+                        {
+                            if (dbModelJobKPA.SelfRating != null)
+                            {
+                                item.isApplied = true;
+                                item.AppliedRating = Convert.ToInt32(dbModelJobKPA.SelfRating);
+                                ApplyRatingColor(item, item.KPAID, dbModelJobKPA.Kpiid, item.AppliedRating);
+                            }
+                            if (dbModelJobKPA.ManagerRating != null)
+                            {
+                                item.AppliedManagerRating = Convert.ToInt32(dbModelJobKPA.ManagerRating);
+                                item.isManager = true;
+                                ApplyRatingColorMgr(item, item.KPAID, dbModelJobKPA.Kpiid, item.AppliedManagerRating);
+                            }
+                            item.SelfComment = dbModelJobKPA?.SelfRatingComment;
+                            item.ManagerComment = dbModelJobKPA?.ManagerRatingComment;
+                        }
+                        UpdatedList.Add(item);
+                    }
+                    newkpalist = UpdatedList.ToList();
+
+                    newkpalist = newkpalist.OrderBy(x => Convert.ToInt32(x.KPAOrder)).ThenBy(x => Convert.ToInt32(x.ObjectiveOrder)).ToList();
+                    SetCellVisibility();
+
+                    PerformaceCalCulatorManager();
+                }
+                else
+                {
+                    //await this.ToastObj.ShowAsync(Toast[1]);
+                    ishiddedncontext = true;
+                }
+            }
+
+            UpdatePerformanceGraph();
+
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "An error occurred on IndividualPerformanceReport.GetKPAObjectiveModel");
+            throw;
+        }
+    }
+
+    private void SetCellVisibility()
+    {
+        Guid prevKPA = Guid.Empty;
+        Guid prevKPI = Guid.Empty;
+
+        foreach (KPAObjectiveModel item in newkpalist)
+        {
+            if (item.KPAID == prevKPA)
+            {
+                prevKPA = item.KPAID;
+                item.IsKPAVisible = false;
+
+                if (item.KPIID == prevKPI)
+                {
+                    item.IsKPIVisible = false;
+                }
+                else
+                {
+                    item.IsKPIVisible = true;
+                    prevKPI = item.KPIID;
+                }
+            }
+            else
+            {
+                prevKPA = item.KPAID;
+                prevKPI = Guid.Empty;
+                item.IsKPAVisible = true;
+                item.IsKPIVisible = true;
+            }
+        }
+    }
+
+    public async Task GetPerformanceDescriptorList()
+    {
+        PerformanceDescriptorList = new List<PerformanceDescriptorModel>();
+        using (var dbContext = DbFactory.CreateDbContext())
+        {
+            var performanceDesc = await dbContext.PerfPerformanceDescriptors.Where(x => x.Active == true).ToListAsync();
+            if (performanceDesc != null && performanceDesc.Count > 0)
+            {
+                int i = 1;
+                foreach (var item in performanceDesc)
+                {
+                    PerformanceDescriptorList.Add(new PerformanceDescriptorModel
+                        {
+                            Id = item.Id,
+                            PerformanceDescriptor = item.Name,
+                            Value = item.Value,
+                            ColorValue = GetHexColor(item.Color),
+                            Color = GetHexColor(item.Color),
+                            Definition = item.Description,
+                            FColor = GetHexColor(item.FontColor)
+                        });
+                    i++;
+                }
+            }
+            StateHasChanged();
+        }
+    }
+
+    public async Task GetValueBehaviouralCompetenceList()
+    {
+        BehaviouralRatinglist = new List<PerformanceDescriptorModel>();
+
+        using (var dbContext = DbFactory.CreateDbContext())
+        {
+            var performanceDesc = await dbContext.PerfCompetenceDescriptors.Where(x => x.Active == true).ToListAsync();
+            if (performanceDesc != null && performanceDesc.Count > 0)
+            {
+                int i = 1;
+                foreach (var item in performanceDesc)
+                {
+                    BehaviouralRatinglist.Add(new PerformanceDescriptorModel
+                        {
+                            Id = item.Id,
+                            PerformanceDescriptor = item.Name,
+                            Value = item.Value,
+                            ColorValue = GetHexColor(item.Color),
+                            Color = GetHexColor(item.Color),
+                            FColor = GetHexColor(item.FontColor),
+                            Definition = item.Description
+                        });
+                    i++;
+                }
+            }
+            StateHasChanged();
+        }
+    }
+
+    public void PerformaceCalCulator()
+    {
+        List<WeightingCalModel> weigthing = new List<WeightingCalModel>();
+        foreach (var data in newkpalist)
+        {
+            if (data.AppliedRating is not null)
+            {
+                WeightingCalModel model = new WeightingCalModel(weighting: Convert.ToInt32(data.KPIWeighting), data.KPIID, (int)data.AppliedRating, perfcnt: PerformanceDescriptorList.Count);
+                model.WeightingCalculated = Convert.ToInt32(data.KPIWeighting);
+                weigthing.Add(model);
+            }
+        }
+        int sumWeightingScore = weigthing.Where(x => x.Rating != 0).Sum(x => x.WeightingScore);
+        int sumWeightingCalculated = weigthing.Where(x => x.Rating != 0).Sum(x => x.WeightingCalculated);
+        if (sumWeightingCalculated != 0)
+        {
+            SelfReview = (double)sumWeightingScore / sumWeightingCalculated;
+        }
+    }
+
+    public void PerformaceCalCulatorManager()
+    {
+        List<WeightingCalModel> weigthing = new List<WeightingCalModel>();
+        foreach (var data in newkpalist)
+        {
+            if (data.AppliedManagerRating is not null)
+            {
+                WeightingCalModel model = new WeightingCalModel(weighting: Convert.ToInt32(data.KPIWeighting), data.KPIID, (int)data.AppliedManagerRating, perfcnt: PerformanceDescriptorList.Count);
+                model.WeightingCalculated = Convert.ToInt32(data.KPIWeighting);
+                weigthing.Add(model);
+            }
+        }
+        int sumWeightingScore = weigthing.Where(x => x.Rating != 0).Sum(x => x.WeightingScore);
+        int sumWeightingCalculated = weigthing.Where(x => x.Rating != 0).Sum(x => x.WeightingCalculated);
+        if (sumWeightingCalculated != 0)
+        {
+            ManagerReview = (double)sumWeightingScore / sumWeightingCalculated;
+        }
+    }
+
+    private async Task GetThreeSixtyReview()
+    {
+        try
+        {
+            using (var dbContext = DbFactory.CreateDbContext())
+            {
+                Employee360Data = new();
+                if (employeeId == Guid.Empty)
+                {
+                    return;
+                }
+
+                var appraisalDate = await dbContext.PerfAppraisalDates.FirstOrDefaultAsync(x => x.Id == appraisalID);
+                if (appraisalDate is null)
+                {
+                    await this.ToastObj.ShowAsync(Toast[1]);
+                    return;
+                }
+                var cycleDate = await dbContext._360CycleDates.FirstOrDefaultAsync(x => x.StartDate == appraisalDate.StartDate && x.EndDate == appraisalDate.EndDate);
+                if (cycleDate is null)
+                {
+                    await this.ToastObj.ShowAsync(Toast[1]);
+                    return;
+                }
+
+                var cusRepTotal = new Cus360ReportModel()
+                    {
+                        Type = "Total",
+                        IsTotal = true
+                    };
+
+                var employeeRatings = await dbContext._360EmployeeRatings.Where(x => x.EmployeeId == employeeId && x.CycleDateId == cycleDate.Id && x.FinalSave == true).ToListAsync();
+                if (employeeRatings != null & employeeRatings.Count != 0)
+                {
+                    double totalAvg = 0;
+                    double totAvg = 0;
+                    int totAvgCountTotal = 0;
+                    double totAvgEx = 0;
+                    int totalAvgCount = 0;
+
+                    var relationshipDefaultList = await dbContext.SysRelationshipDefaults.ToListAsync();
+                    foreach (var item in relationshipDefaultList)
+                    {
+                        var Det360Employees = employeeRatings.Where(x => x.RelationshipId == item.RelationshipId && x.Value != 0).ToList();
+                        if (Det360Employees == null || Det360Employees.Count == 0)
+                            continue;
+                        totAvg = totAvg + Det360Employees.Select(x => Convert.ToDouble(x.Value)).Sum();
+                        totAvgCountTotal = totAvgCountTotal + (Det360Employees.Count);
+                        if (item.RelationshipId == Core.Constants.Relationships.Self)
+                        {
+                            double cusTotalSelfAvg = (double)(Det360Employees.Sum(x => Convert.ToDouble(x.Value))) / (double)(Det360Employees.Count);
+                            cusRepTotal.SelfRating = GetFormattedText(cusTotalSelfAvg);
+                        }
+                        else if (item.RelationshipId == Core.Constants.Relationships.Manager)
+                        {
+                            totAvgEx = totAvgEx + Det360Employees.Sum(x => Convert.ToDouble(x.Value));
+                            totalAvgCount = totalAvgCount + (Det360Employees.Count);
+                            double cusTotalManagerAvg = (double)(Det360Employees.Sum(x => Convert.ToDouble(x.Value))) / (double)(Det360Employees.Count);
+                            cusRepTotal.ManagerRating = GetFormattedText(cusTotalManagerAvg);
+                        }
+                        else if (item.RelationshipId == Core.Constants.Relationships.Customer)
+                        {
+                            totAvgEx = totAvgEx + Det360Employees.Sum(x => Convert.ToDouble(x.Value));
+                            totalAvgCount = totalAvgCount + (Det360Employees.Count);
+                            double cusTotalCustAvg = (double)(Det360Employees.Sum(x => Convert.ToDouble(x.Value))) / (double)(Det360Employees.Count);
+                            cusRepTotal.CustRating = GetFormattedText(cusTotalCustAvg);
+                        }
+                        else if (item.RelationshipId == Core.Constants.Relationships.DirectReport)
+                        {
+                            totAvgEx = totAvgEx + Det360Employees.Sum(x => Convert.ToDouble(x.Value));
+                            totalAvgCount = totalAvgCount + (Det360Employees.Count);
+                            double cusTotalSubAvg = (double)(Det360Employees.Sum(x => Convert.ToDouble(x.Value))) / (double)(Det360Employees.Count);
+                            cusRepTotal.SubRating = GetFormattedText(cusTotalSubAvg);
+                        }
+                        else if (item.RelationshipId == Core.Constants.Relationships.Colleague)
+                        {
+                            totAvgEx = totAvgEx + Det360Employees.Sum(x => Convert.ToDouble(x.Value));
+                            totalAvgCount = totalAvgCount + (Det360Employees.Count);
+                            double cusTotalColAvg = (double)(Det360Employees.Sum(x => Convert.ToDouble(x.Value))) / (double)(Det360Employees.Count);
+                            cusRepTotal.CollegueRating = GetFormattedText(cusTotalColAvg);
+                        }
+                    }
+
+                    cusRepTotal.AvgExSelfRating = (decimal)((double)totAvgEx / (double)totalAvgCount);
+                    cusRepTotal.AvgSelfRating = (decimal)((double)totAvg / (double)totAvgCountTotal);
+                }
+                Employee360Data.Add(cusRepTotal);
+
+                ApplyThreeSixtyValues();
+                UpdatePerformanceGraph();
+
+                IsLoading = false;
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, $"UserID: {loggedInUser.AzureObjectID} An error occured on IndividualPerformanceReport.GetThreeSixtyReview");
+        }
+    }
+
+    private string GetFormattedText(double value)
+    {
+        string formattedText = value.ToString("0.00", CultureInfo.InvariantCulture);
+        return formattedText;
+    }
+
+    public void UpdatePerformanceGraph()
+    {
+        IsChartShown = false;
+        double Performance = 0.00;
+        ChartPoints = new List<StackedBarChartData>();
+
+        color = "#000000"; // Default color if conditions are not met
+        if (!string.IsNullOrEmpty(AppraisalReview.PerfManagerReview))
+        {
+            Performance = Convert.ToDouble((AppraisalReview.PerAppliedMgr + AppraisalReview.CompAppliedMgr + AppraisalReview.ThreeSixtyAppliedMgr));
+        }
+
+        if (Performance <= 1.5)
+        {
+            color = "#fe0000";
+        }
+        else if (Performance > 1.5 && Performance <= 2.5)
+        {
+            color = "#fed966";
+        }
+        else if (Performance > 2.5 && Performance <= 3.5)
+        {
+            color = "#c6e0b3";
+        }
+        else if (Performance > 3.5 && Performance <= 4.5)
+        {
+            color = "#91d14e";
+        }
+        else if (Performance > 4.5 && Performance <= 5)
+        {
+            color = "#7030a0";
+        }
+
+        var updatedChartPoints = new List<StackedBarChartData>
+        {
+            new StackedBarChartData { Lable = "Total Score", Performance =Performance,yax=PerformanceDescriptorList.Count, Color = color }
+        };
+
+        ChartPoints = updatedChartPoints.ToList();
+        IsChartShown = true;
+        StateHasChanged();
+    }
+
+    public async Task EmployeeEvidance(Guid employeeId)
+    {
+        try
+        {
+            var filePath = Path.Combine(SystemSettings.ClientStorageFolder, tenant.ClientName);
+            using (var dbContextevidoc = DbFactory.CreateDbContext())
+            {
+                IsFileLoading = true;
+                StateHasChanged();
+
+                var employeeEvidences = dbContextevidoc.PerfEmployeeEvidences.AsNoTracking().Where(x => x.EmployeeId == employeeId && x.AppraisalDateId == appraisalID && x.Active == true).OrderByDescending(x => x.UploadDate).ToList();
+                EmployeeEvidences = employeeEvidences.Select(item =>
+                    new EvidenceFileModel
+                        {
+                            Id = item.Id,
+                            Name = Path.Combine(filePath, item.Id.ToString()),
+                            OriginalFileName = item.OriginalFilename
+                        }).ToList();
+
+                IsFileLoading = false;
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "An error occurred on IndividualPerformanceReport.EmployeeEvidance");
+            throw;
+        }
+    }
+
+    public async Task GetEmployeePerceptionDefault()
+    {
+        try
+        {
+            using (var dbContext = DbFactory.CreateDbContext())
+            {
+                Perceptionlist = new List<EmployeePerceptionModel>();
+                var currentClientPerceptionValue = await dbContext.SysClientEmployeeValuePerceptions.Where(x => x.ClientId == gClientId).ToListAsync();
+                if (currentClientPerceptionValue != null && currentClientPerceptionValue.Count() > 0)
+                {
+                    foreach (var item in currentClientPerceptionValue)
+                    {
+                        Perceptionlist.Add(new EmployeePerceptionModel { Id = item.Id, Description = item.Description });
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "An error occurred on IndividualPerformanceReport.GetEmployeePerceptionDefault");
+            throw;
+        }
+    }
+
+    private async Task GeneratePDF()
+    {
+        // Get the workbook
+        IWorkbook workbook = await ExportToExcel(true);
+
+        // Initialize the renderer
+        XlsIORenderer renderer = new XlsIORenderer();
+
+        // Convert Excel document into PDF document
+        PdfDocument pdfDocument = renderer.ConvertToPDF(workbook);
+
+        //Closing the workbook
+        workbook.Close();
+
+        // Create a new memory stream
+        MemoryStream stream = new MemoryStream();
+
+        // Save the pdf to the stream
+        pdfDocument.Save(stream);
+
+        stream.Position = 0;
+
+        if (stream != null && stream.Length > 0)
+        {
+            string reportFileName = "IndividualPerformance.pdf";
+
+            using var streamRef = new DotNetStreamReference(stream: stream);
+            await jsRuntime.InvokeVoidAsync("downloadFileFromStream", reportFileName, streamRef);
+        }
+    }
+
+    private async Task GeneratePrint()
+    {
+        // Get the workbook
+        IWorkbook workbook = await ExportToExcel(true);
+
+        // Initialize the renderer
+        XlsIORenderer renderer = new XlsIORenderer();
+
+        // Convert Excel document into PDF document
+        PdfDocument pdfDocument = renderer.ConvertToPDF(workbook);
+
+        //Closing the workbook
+        workbook.Close();
+        var memoryStream = new MemoryStream();
+        pdfDocument.Save(memoryStream);
+        pdfDocument.Close(true);
+
+        // convert the stream to a base64 string and print it
+        byte[] byteArray = memoryStream.ToArray();
+
+        memoryStream.Close();
+        await memoryStream.DisposeAsync();
+
+        string pdfString = Convert.ToBase64String(byteArray);
+
+        // Show the browser print dialog
+        await jsRuntime.InvokeVoidAsync("printPDF", pdfString);
+    }
+
+    private async Task ExportToExcel()
+    {
+        await ExportToExcel(false);
+    }
+    private async Task ExportDivToExcelOrPrintPdf(bool exportToPdf)
+    {
+        IsLoadingExcel = true;
+        // Step 1: Capture div as image (base64 string from JS)
+        string base64Image = await jsRuntime.InvokeAsync<string>("captureDivAsBase64", "PerformanceContainer");
+
+        if (string.IsNullOrEmpty(base64Image))
+            return;
+
+        string base64 = base64Image.Substring(base64Image.IndexOf(',') + 1);
+        byte[] imageBytes = Convert.FromBase64String(base64);
+
+        using var excelEngine = new ExcelEngine();
+        IApplication application = excelEngine.Excel;
+        application.DefaultVersion = ExcelVersion.Excel2013;
+
+        IWorkbook workbook = application.Workbooks.Create(1);
+        IWorksheet worksheet = workbook.Worksheets[0];
+
+        // Step 2: Add image to worksheet
+        using var imageStream = new MemoryStream(imageBytes);
+        worksheet.Pictures.AddPicture(1, 1, imageStream);
+
+        if (exportToPdf)
+        {
+            // Convert to PDF using renderer
+            XlsIORenderer renderer = new XlsIORenderer();
+            PdfDocument pdfDoc = renderer.ConvertToPDF(workbook);
+
+            // Cleanup workbook
+            workbook.Close();
+
+            // Save PDF to stream
+            using var memoryStream = new MemoryStream();
+            pdfDoc.Save(memoryStream);
+            pdfDoc.Close(true);
+
+            string pdfBase64 = Convert.ToBase64String(memoryStream.ToArray());
+
+            // Print using JS
+            await jsRuntime.InvokeVoidAsync("printPDF", pdfBase64);
+        }
+        else
+        {
+            // Save Excel to stream
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            stream.Position = 0;
+
+            using var streamRef = new DotNetStreamReference(stream: stream);
+            await jsRuntime.InvokeVoidAsync("downloadFileFromStreamExcel", "DivImageReport.xlsx", streamRef);
+
+            workbook.Close();
+        }
+        IsLoadingExcel = false;
+    }
+
+    private async Task<IWorkbook> ExportToExcel(bool exportToPdf)
+    {
+        ExcelEngine excelEngine = new ExcelEngine();
+        IApplication application = excelEngine.Excel;
+        application.DefaultVersion = ExcelVersion.Excel2013;
+
+        // Create a workbook with 1 worksheet
+        IWorkbook workbook = application.Workbooks.Create(1);
+        IWorksheet worksheet = workbook.Worksheets[0];
+
+        // Create styles
+        IStyle reportHeader = workbook.Styles.Add("ReportHeaderStyle");
+        reportHeader.Font.Size = 14;
+        reportHeader.Font.Bold = true;
+        reportHeader.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+        reportHeader.VerticalAlignment = ExcelVAlign.VAlignCenter;
+
+        string secondaryBannerColor = await GetMainColorstringAsync();
+        System.Drawing.Color mainbannercolor = System.Drawing.ColorTranslator.FromHtml(secondaryBannerColor.Substring(0, 7));
+        Syncfusion.Drawing.Color color = await GetMainColorAsync();
+        Syncfusion.Drawing.Color fontColor = Syncfusion.Drawing.Color.White;
+
+        // Add titles
+        int row = 1;
+        worksheet.Range[1, 1].Value = "Name";
+        worksheet.Range[1, 2].Value = EmployeeName;
+        worksheet.Range[2, 1].Value = "Position";
+        worksheet.Range[2, 2].Value = PositionText;
+        worksheet.Range[3, 1].Value = "Department";
+        using (var dbContext = DbFactory.CreateDbContext())
+        {
+            List<BasicOrgStructure> userOrgStructure = await dbContext.P_Org_GetOrgStructure_ForRoleLevel(loggedInUser.ViewStructureId, currentRole.ViewOrgLevel, false);
+            worksheet.Range[3, 2].Value = Tools.GetLastThreeDepartmentLabel(userOrgStructure, structureId.Value);
+            worksheet.Range[3, 2].WrapText = true;
+        }
+        worksheet.Range[3, 3].Value = "Over all rating";
+        worksheet.Range[3, 4].Text = ChartPoints.FirstOrDefault()?.Performance.ToString("0.00");
+
+        // Apply styles to title cells
+        worksheet.Range[1, 1, 3, 1].CellStyle.Font.RGBColor = fontColor;
+        worksheet.Range[1, 1, 3, 1].CellStyle.Color = color;
+        worksheet.Range[3, 3].CellStyle.Font.Bold = true;
+        worksheet.Range[3, 4].CellStyle.Font.Bold = true;
+        worksheet.Range[3, 4].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+
+        // Add blank rows
+        row = 4;
+        worksheet.Range[row, 1].Value = "";
+        row++;
+        worksheet.Range[row, 1].Value = "";
+
+        row++;
+        // Module headers
+        worksheet.Range[row, 1].Value = "Module";
+        worksheet.Range[row, 2].Value = "Self Review";
+        worksheet.Range[row, 3].Value = "Manager Review";
+        worksheet.Range[row, 4].Value = "Ratio";
+        worksheet.Range[row, 1, row, 4].CellStyle.Font.Color = ExcelKnownColors.White;
+        worksheet.Range[row, 1, row, 4].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(mainbannercolor.R, mainbannercolor.G, mainbannercolor.B);
+        worksheet.Range[row, 1, row, 4].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+
+        row++;
+        // Performance row
+        worksheet.Range[row, 1].Value = "Performance";
+        worksheet.Range[row, 2].Text = Convert.ToDouble(AppraisalReview.PerfSelfReview).ToString("0.00");
+        //        worksheet.Range[row, 3].Value = Convert.ToDouble(AppraisalReview.PerfManagerReview).ToString("0.00");
+        worksheet.Range[row, 3].Text = Convert.ToDouble(AppraisalReview.PerfManagerReview).ToString("0.00");
+        worksheet.Range[row, 4].Value = AppraisalReview.PerfRatio.ToString();
+        worksheet.Range[row, 1, row, 4].CellStyle.Font.Size = 12;
+        worksheet.Range[row, 2, row, 4].CellStyle.Color = Syncfusion.Drawing.Color.White;
+        worksheet.Range[row, 4].CellStyle.Font.Color = ExcelKnownColors.Black;
+
+        row++;
+        // Values/Behavioural/Competent row
+        worksheet.Range[row, 1].Value = "Values/Behavioural/Competent";
+        worksheet.Range[row, 2].Text = Convert.ToDouble(AppraisalReview.CompSelfReview).ToString("0.00");
+        worksheet.Range[row, 3].Text = Convert.ToDouble(AppraisalReview.CompManagerReview).ToString("0.00");
+        worksheet.Range[row, 4].Value = AppraisalReview.CompRatio.ToString();
+        worksheet.Range[row, 1, row, 4].CellStyle.Font.Size = 12;
+        worksheet.Range[row, 2, row, 4].CellStyle.Color = Syncfusion.Drawing.Color.White;
+        worksheet.Range[row, 4].CellStyle.Font.Color = ExcelKnownColors.Black;
+
+        row++;
+        // 360 Review row
+        worksheet.Range[row, 1].Value = "360 Review";
+        if (!string.IsNullOrEmpty(AppraisalReview.ThreeSixtyRatio))
+        {
+            worksheet.Range[row, 2].Text = Convert.ToDouble(AppraisalReview.ThreeSixtySelfReview).ToString("0.00");
+            worksheet.Range[row, 3].Text = Convert.ToDouble(AppraisalReview.ThreeSixtyManagerReview).ToString("0.00");
+        }
+        else
+        {
+            worksheet.Range[row, 2].Text = "";
+            worksheet.Range[row, 3].Text = "";
+        }
+        worksheet.Range[row, 4].Value = AppraisalReview.ThreeSixtyRatio.ToString();
+        worksheet.Range[row, 1, row, 4].CellStyle.Font.Size = 12;
+        worksheet.Range[row, 1, row, 4].CellStyle.Color = Syncfusion.Drawing.Color.White;
+        worksheet.Range[row, 1, row, 4].CellStyle.Font.Color = ExcelKnownColors.Black;
+
+        row++;
+        // Total row
+        string selfTotal = (AppraisalReview.PerAppliedSelf + AppraisalReview.CompAppliedSelf).ToString("F2", CultureInfo.InvariantCulture);
+        if (selfTotal != "0.00") worksheet.Range[row, 2].Value = selfTotal;
+        string mgrTotal = (AppraisalReview.PerAppliedMgr + AppraisalReview.CompAppliedMgr).ToString("F2", CultureInfo.InvariantCulture);
+        if (mgrTotal != "0.00") worksheet.Range[row, 3].Value = mgrTotal;
+        worksheet.Range[row, 1, row, 4].CellStyle.Font.Color = ExcelKnownColors.White;
+        worksheet.Range[row, 1, row, 4].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(mainbannercolor.R, mainbannercolor.G, mainbannercolor.B);
+
+        row += 2;
+        // Section A - Performance
+        worksheet.Range[row, 1].Value = "Section A- Performance";
+        worksheet.Range[row, 1, row, 20].Merge();
+        worksheet.Range[row, 1].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(mainbannercolor.R, mainbannercolor.G, mainbannercolor.B);
+        worksheet.Range[row, 1].CellStyle.Font.Color = ExcelKnownColors.White;
+        worksheet.Range[row, 1].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+        worksheet.Range[row, 1].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+        row += 2;
+        // Rating Scale
+        worksheet.Range[row, 12].Value = "Rating Scale";
+        worksheet.Range[row, 12, row, 17].Merge();
+        worksheet.Range[row, 12].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(mainbannercolor.R, mainbannercolor.G, mainbannercolor.B);
+        worksheet.Range[row, 12].CellStyle.Font.Color = ExcelKnownColors.White;
+        worksheet.Range[row, 12].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+
+        row++;
+        // Rating Scale Values
+        int col = 12;
+        foreach (var item in PerformanceDescriptorList)
+        {
+            Syncfusion.Drawing.Color bgColor = await GetMainColorAsync(item.Color);
+            worksheet.Range[row, col].CellStyle.Color = bgColor;
+            worksheet.Range[row, col].CellStyle.Font.Color = ExcelKnownColors.Black;
+            worksheet.Range[row, col].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+            worksheet.Range[row, col].Value = item.Value == 0 ? "NA" : item.Value.ToString();
+            worksheet.Range[row, col].ColumnWidth = 5;
+            col++;
+        }
+
+        row++;
+        // Performance Headers
+        worksheet.Range[row, 1].Value = "KRA";
+        worksheet.Range[row, 2].Value = "Order";
+        worksheet.Range[row, 3].Value = "Objective";
+        worksheet.Range[row, 4].Value = "Order";
+        worksheet.Range[row, 5].Value = "Measures";
+        worksheet.Range[row, 6].Value = "Category";
+        worksheet.Range[row, 7].Value = "Scorecard Element";
+        worksheet.Range[row, 8].Value = "Weighting";
+        worksheet.Range[row, 9].Value = "Self Rating";
+        worksheet.Range[row, 9, row, 14].Merge();
+        worksheet.Range[row, 15].Value = "Manager Rating";
+        worksheet.Range[row, 15, row, 20].Merge();
+        worksheet.Range[row, 1, row, 20].CellStyle.Font.Color = ExcelKnownColors.White;
+        worksheet.Range[row, 1, row, 20].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(mainbannercolor.R, mainbannercolor.G, mainbannercolor.B);
+        worksheet.Range[row, 1, row, 20].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+
+        // Set column widths for Section A
+        worksheet.Columns[0].ColumnWidth = 22; // KRA
+        worksheet.Columns[1].ColumnWidth = 12; // Order
+        worksheet.Columns[2].ColumnWidth = 42; // Objective (C)
+        worksheet.Columns[3].ColumnWidth = 12; // Order
+        worksheet.Columns[4].ColumnWidth = 42; // Measures (E)
+        worksheet.Columns[5].ColumnWidth = 15; // Category (F)
+        worksheet.Columns[6].ColumnWidth = 15; // Scorecard Element (G)
+        worksheet.Columns[7].ColumnWidth = 10; // Weighting (H)
+        for (int i = 9; i <= 14; i++) worksheet.Range[row, i].ColumnWidth = 5; // Self Rating
+        for (int i = 15; i <= 20; i++) worksheet.Range[row, i].ColumnWidth = 5; // Manager Rating
+
+        row++;
+        // Performance Data
+        foreach (var itemP in newkpalist.GroupBy(x => x.KPAID).ToList())
+        {
+            var data = newkpalist.Where(x => x.KPAID == itemP.Key).ToList();
+            foreach (var item in data)
+            {
+                worksheet.Range[row, 1].Value = item.KPA;
+                worksheet.Range[row, 1, row + 1, 1].Merge();
+                worksheet.Range[row, 1].CellStyle.WrapText = true;
+                worksheet.Range[row, 1].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+                worksheet.Range[row, 2].Value = item.KPAOrder.ToString();
+                worksheet.Range[row, 2, row + 1, 2].Merge();
+                worksheet.Range[row, 2].CellStyle.WrapText = true;
+                worksheet.Range[row, 2].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+                worksheet.Range[row, 3].Value = item.Objective.Replace("<br>_x000D_", "\n");
+                worksheet.Range[row, 3, row + 1, 3].Merge();
+                worksheet.Range[row, 3].CellStyle.WrapText = true;
+                worksheet.Range[row, 3].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+                worksheet.Range[row, 4].Value = item.ObjectiveOrder.ToString();
+                worksheet.Range[row, 4, row + 1, 4].Merge();
+                worksheet.Range[row, 4].CellStyle.WrapText = true;
+                worksheet.Range[row, 4].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+                worksheet.Range[row, 5].Value = item.Measures.Replace("<br>_x000D_", "\n");
+                worksheet.Range[row, 5, row + 1, 5].Merge();
+                worksheet.Range[row, 5].CellStyle.WrapText = true;
+                worksheet.Range[row, 5].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+                var category = CategoryList.FirstOrDefault(x => x.Id == item.CategoryId);
+                worksheet.Range[row, 6].Value = category != null ? category.Value : "";
+                worksheet.Range[row, 6, row + 1, 6].Merge();
+                worksheet.Range[row, 6].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+                var scoreCard = ScoredCardList.FirstOrDefault(x => x.Id == item.ScoreCardElementId);
+                worksheet.Range[row, 7].Value = scoreCard != null ? scoreCard.Value : "";
+                worksheet.Range[row, 7, row + 1, 7].Merge();
+                worksheet.Range[row, 7].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+                string weightStyle = WeightingHexColor(item.KPIWeighting);
+                System.Drawing.Color weightColor = System.Drawing.ColorTranslator.FromHtml(weightStyle.Substring(0, 7));
+                worksheet.Range[row, 8].Value = item.KPIWeighting.ToString();
+                worksheet.Range[row, 8, row + 1, 8].Merge();
+                worksheet.Range[row, 8].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(weightColor.R, weightColor.G, weightColor.B);
+                worksheet.Range[row, 8].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+                // Self Rating (show all ratings, highlight selected)
+                for (int i = 0; i < PerformanceDescriptorList.Count; i++)
+                {
+                    var descriptor = PerformanceDescriptorList[i];
+                    worksheet.Range[row, 9 + i].Value = descriptor.Value == 0 ? "0" : descriptor.Value.ToString();
+                    worksheet.Range[row, 9 + i].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+                    if (item.isApplied && item.AppliedRating == descriptor.Value)
+                    {
+                        System.Drawing.Color selffColor = System.Drawing.ColorTranslator.FromHtml(descriptor.Color.Substring(0, 7));
+                        worksheet.Range[row, 9 + i].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(selffColor.R, selffColor.G, selffColor.B);
+                        worksheet.Range[row, 9 + i].CellStyle.Font.Color = ExcelKnownColors.White;
+                    }
+                }
+
+                // Manager Rating (show all ratings, highlight selected)
+                for (int i = 0; i < PerformanceDescriptorList.Count; i++)
+                {
+                    var descriptor = PerformanceDescriptorList[i];
+                    worksheet.Range[row, 15 + i].Value = descriptor.Value == 0 ? "0" : descriptor.Value.ToString();
+                    worksheet.Range[row, 15 + i].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+                    if (item.isManager && item.AppliedManagerRating == descriptor.Value)
+                    {
+                        System.Drawing.Color managerfColor = System.Drawing.ColorTranslator.FromHtml(descriptor.Color.Substring(0, 7));
+                        worksheet.Range[row, 15 + i].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(managerfColor.R, managerfColor.G, managerfColor.B);
+                        worksheet.Range[row, 15 + i].CellStyle.Font.Color = ExcelKnownColors.White;
+                    }
+                }
+
+                // Comments
+                worksheet.Range[row + 1, 9].Value = item.SelfComment;
+                worksheet.Range[row + 1, 9, row + 1, 14].Merge();
+                worksheet.Range[row + 1, 9].CellStyle.WrapText = true;
+                worksheet.Range[row + 1, 9].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+                worksheet.Range[row + 1, 15].Value = item.ManagerComment;
+                worksheet.Range[row + 1, 15, row + 1, 20].Merge();
+                worksheet.Range[row + 1, 15].CellStyle.WrapText = true;
+                worksheet.Range[row + 1, 15].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+                row += 2;
+            }
+        }
+
+        row++;
+        // Section B - Values/Behavioural Competence
+        worksheet.Range[row, 1].Value = "Section B- Values/Behavioural competence";
+        worksheet.Range[row, 1, row, 20].Merge();
+        worksheet.Range[row, 1].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(mainbannercolor.R, mainbannercolor.G, mainbannercolor.B);
+        worksheet.Range[row, 1].CellStyle.Font.Color = ExcelKnownColors.White;
+        worksheet.Range[row, 1].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+        worksheet.Range[row, 1].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+
+        row += 2;
+        // Behavioral Data
+        int ratingColStart = 9; // Self Rating starts at column I (9)
+        int managerRatingColStart = 15; // Manager Rating starts at column O (15)
+        foreach (var item in BehaviouralList)
+        {
+            // Value Name row
+            worksheet.Range[row, 1].Value = "Value Name:";
+            worksheet.Range[row, 2, row, 8].Merge(); // Merge columns B to H
+            worksheet.Range[row, 2].Value = item.PerformanceDescriptor;
+            worksheet.Range[row, 2].CellStyle.WrapText = true;
+            worksheet.Range[row, 2].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+            worksheet.Range[row, 2].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+
+            for (int i = 0; i < BehaviouralRatinglist.Count; i++)
+            {
+                var rating = BehaviouralRatinglist[i];
+                worksheet.Range[row, ratingColStart + i].Value = rating.Value.ToString();
+                worksheet.Range[row, ratingColStart + i].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+                if (item.isApplied && item.AppliedRating == rating.Value)
+                {
+                    System.Drawing.Color selffColor = System.Drawing.ColorTranslator.FromHtml(rating.Color.Substring(0, 7));
+                    worksheet.Range[row, ratingColStart + i].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(selffColor.R, selffColor.G, selffColor.B);
+                    worksheet.Range[row, ratingColStart + i].CellStyle.Font.Color = ExcelKnownColors.White;
+                }
+            }
+            for (int i = 0; i < BehaviouralRatinglist.Count; i++)
+            {
+                var rating = BehaviouralRatinglist[i];
+                worksheet.Range[row, managerRatingColStart + i].Value = rating.Value.ToString();
+                worksheet.Range[row, managerRatingColStart + i].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+                if (item.isManager && item.AppliedManagerRating == rating.Value)
+                {
+                    System.Drawing.Color managerfColor = System.Drawing.ColorTranslator.FromHtml(rating.Color.Substring(0, 7));
+                    worksheet.Range[row, managerRatingColStart + i].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(managerfColor.R, managerfColor.G, managerfColor.B);
+                    worksheet.Range[row, managerRatingColStart + i].CellStyle.Font.Color = ExcelKnownColors.White;
+                }
+            }
+            worksheet.Range[row, 1].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+
+            for (int i = ratingColStart; i < ratingColStart + BehaviouralRatinglist.Count; i++)
+                worksheet.Range[row, i].ColumnWidth = 5; // Self Rating (I to N)
+            for (int i = managerRatingColStart; i < managerRatingColStart + BehaviouralRatinglist.Count; i++)
+                worksheet.Range[row, i].ColumnWidth = 5; // Manager Rating (O to T)
+
+            row++;
+            // Definition Data row
+            worksheet.Range[row, 1].Value = "Definition Data:";
+            worksheet.Range[row, 2, row, 8].Merge();
+            worksheet.Range[row, 2].Value = item.Description.Replace("<br>_x000D_", "\n");
+            worksheet.Range[row, 1].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+            worksheet.Range[row, 2].CellStyle.WrapText = true;
+            worksheet.Range[row, 2].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+            worksheet.Range[row, 2].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+
+            row++;
+        }
+
+        // Section C - Development Plan
+        worksheet.Range[row, 1].Value = "Section C - Development Plan";
+        worksheet.Range[row, 1, row, 6].Merge();
+        worksheet.Range[row, 1].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(mainbannercolor.R, mainbannercolor.G, mainbannercolor.B);
+        worksheet.Range[row, 1].CellStyle.Font.Color = ExcelKnownColors.White;
+        worksheet.Range[row, 1].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+
+        row++;
+        worksheet.Range[row, 1].Value = "Learning Activity";
+        worksheet.Range[row, 1, row, 3].Merge();
+        worksheet.Range[row, 4].Value = "Start Date";
+        worksheet.Range[row, 5].Value = "Estimated Date";
+        worksheet.Range[row, 6].Value = "Status";
+        worksheet.Range[row, 1, row, 6].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(mainbannercolor.R, mainbannercolor.G, mainbannercolor.B);
+        worksheet.Range[row, 1, row, 6].CellStyle.Font.Color = ExcelKnownColors.White;
+        worksheet.Range[row, 1, row, 6].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignCenter;
+
+        row++;
+        foreach (var item in developmentPlanList)
+        {
+            worksheet.Range[row, 1].Value = item.LearningActivity;
+            worksheet.Range[row, 1, row, 3].Merge();
+            worksheet.Range[row, 4].Value = item.StartDate.ToString();
+            worksheet.Range[row, 5].Value = item.EstimatedDate.ToString("MM/dd/yyyy");
+            worksheet.Range[row, 6].Value = item.Status;
+            worksheet.Range[row, 1, row, 6].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+            worksheet.Range[row, 1, row, 6].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+            row++;
+        }
+
+        row++;
+        worksheet.Range[row, 1].Value = "Employee Overall Comment";
+        worksheet.Range[row, 1, row, 6].Merge();
+        worksheet.Range[row, 1].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(mainbannercolor.R, mainbannercolor.G, mainbannercolor.B);
+        worksheet.Range[row, 1].CellStyle.Font.Color = ExcelKnownColors.White;
+        worksheet.Range[row, 1].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+        worksheet.Range[row, 1].CellStyle.Font.Bold = true;
+
+        row++;
+        worksheet.Range[row, 1].Value = EmployeeComment ?? "";
+        worksheet.Range[row, 1, row, 6].Merge();
+        worksheet.Range[row, 1].CellStyle.WrapText = true;
+        worksheet.Range[row, 1].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+        worksheet.Range[row, 1].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+
+        row += 2;
+        worksheet.Range[row, 1].Value = "Manager Overall Comment";
+        worksheet.Range[row, 1, row, 6].Merge();
+        worksheet.Range[row, 1].CellStyle.Color = Syncfusion.Drawing.Color.FromArgb(mainbannercolor.R, mainbannercolor.G, mainbannercolor.B);
+        worksheet.Range[row, 1].CellStyle.Font.Color = ExcelKnownColors.White;
+        worksheet.Range[row, 1].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+        worksheet.Range[row, 1].CellStyle.Font.Bold = true;
+
+        row++;
+        worksheet.Range[row, 1].Value = ManagerComment ?? "";
+        worksheet.Range[row, 1, row, 6].Merge();
+        worksheet.Range[row, 1].CellStyle.WrapText = true;
+        worksheet.Range[row, 1].CellStyle.VerticalAlignment = ExcelVAlign.VAlignTop;
+        worksheet.Range[row, 1].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+
+        row += 2;
+        worksheet.Range[row, 1].Value = "Signed Employee";
+        worksheet.Range[row, 2].CellStyle.Borders[ExcelBordersIndex.EdgeBottom].LineStyle = ExcelLineStyle.Dashed;
+        worksheet.Range[row, 2].CellStyle.Borders[ExcelBordersIndex.EdgeBottom].Color = ExcelKnownColors.Black;
+        worksheet.Range[row, 3].Value = "Date";
+        worksheet.Range[row, 4].CellStyle.Borders[ExcelBordersIndex.EdgeBottom].LineStyle = ExcelLineStyle.Dashed;
+        worksheet.Range[row, 4].CellStyle.Borders[ExcelBordersIndex.EdgeBottom].Color = ExcelKnownColors.Black;
+        worksheet.Range[row, 1, row, 4].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+
+        row++;
+        worksheet.Range[row, 1].Value = "Signed Manager";
+        worksheet.Range[row, 2].CellStyle.Borders[ExcelBordersIndex.EdgeBottom].LineStyle = ExcelLineStyle.Dashed;
+        worksheet.Range[row, 2].CellStyle.Borders[ExcelBordersIndex.EdgeBottom].Color = ExcelKnownColors.Black;
+        worksheet.Range[row, 3].Value = "Date";
+        worksheet.Range[row, 4].CellStyle.Borders[ExcelBordersIndex.EdgeBottom].LineStyle = ExcelLineStyle.Dashed;
+        worksheet.Range[row, 4].CellStyle.Borders[ExcelBordersIndex.EdgeBottom].Color = ExcelKnownColors.Black;
+        worksheet.Range[row, 1, row, 4].CellStyle.HorizontalAlignment = ExcelHAlign.HAlignLeft;
+
+        worksheet.PageSetup.FitToPagesTall = 0;
+        worksheet.PageSetup.Orientation = ExcelPageOrientation.Landscape;
+
+        if (exportToPdf)
+        {
+            return workbook;
+        }
+
+        MemoryStream stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        workbook.Close();
+        excelEngine.Dispose();
+
+        string reportFileName = "IndividualPerformance.xlsx";
+        stream.Position = 0;
+
+        using var streamRef = new DotNetStreamReference(stream: stream);
+        StateHasChanged();
+        await jsRuntime.InvokeVoidAsync("downloadFileFromStream", reportFileName, streamRef);
+        return workbook;
+    }
+    public async Task<Syncfusion.Drawing.Color> GetMainColorAsync(string hexcolor)
+    {
+        string colorValue = string.Empty;
+        colorValue = hexcolor.Trim().Replace("#", "");
+        if (colorValue.Length > 0)
+        {
+
+            if (int.TryParse(colorValue.Substring(0, 2), System.Globalization.NumberStyles.HexNumber, null, out int r) &&
+                int.TryParse(colorValue.Substring(2, 2), System.Globalization.NumberStyles.HexNumber, null, out int g) &&
+                int.TryParse(colorValue.Substring(4, 2), System.Globalization.NumberStyles.HexNumber, null, out int b))
+            {
+                return Syncfusion.Drawing.Color.FromArgb(r, g, b);
+            }
+        }
+        throw new InvalidOperationException("Invalid color value");
+    }
+
+    public async Task<Syncfusion.Drawing.Color> GetMainColorAsync()
+    {
+        string colorValue = await jsRuntime.InvokeAsync<string>("getCssVariable", "--secondbanner");
+        colorValue = colorValue.Trim().Replace("#", "");
+        if (colorValue.Length > 0)
+        {
+
+            if (int.TryParse(colorValue.Substring(0, 2), System.Globalization.NumberStyles.HexNumber, null, out int r) &&
+                int.TryParse(colorValue.Substring(2, 2), System.Globalization.NumberStyles.HexNumber, null, out int g) &&
+                int.TryParse(colorValue.Substring(4, 2), System.Globalization.NumberStyles.HexNumber, null, out int b))
+            {
+                return Syncfusion.Drawing.Color.FromArgb(r, g, b);
+            }
+        }
+        throw new InvalidOperationException("Invalid color value");
+    }
+
+    public async Task<string> GetMainColorstringAsync()
+    {
+        string colorValue = await jsRuntime.InvokeAsync<string>("getCssVariable", "--secondbanner");
+        return colorValue;
+    }
+
+    public async Task getPerception()
+    {
+        using (var dbContext = DbFactory.CreateDbContext())
+        {
+            var employeeDetail = await dbContext.PerfEmployeeValuePerceptions.FirstOrDefaultAsync(x => x.EmployeeId == employeeId);
+            if (employeeDetail != null)
+            {
+                PerceptionId = employeeDetail.EmployeeValuePerceptionId;
+            }
+        }
+    }
+
+    public class EmployeePerceptionModel
+    {
+        public int Id
+        {
+            get; set;
+        }
+        public bool Include
+        {
+            get; set;
+        }
+        public string Description
+        {
+            get; set;
+        }
+    }
+
+    public class BehaviouralModel
+    {
+        public int Id
+        {
+            get; set;
+        }
+        public int SequenceNo
+        {
+            get; set;
+        }
+        public string PerformanceDescriptor
+        {
+            get; set;
+        }
+        public string Description
+        {
+            get; set;
+        }
+        public bool IsIncluded
+        {
+            get; set;
+        }
+        public bool isApplied
+        {
+            get; set;
+        }
+        public bool isManager
+        {
+            get; set;
+        }
+        public int AppliedRating
+        {
+            get; set;
+        }
+        public int AppliedManagerRating
+        {
+            get; set;
+        }
+        public string ManagerComment
+        {
+            get; set;
+        }
+        public string SelfComment
+        {
+            get; set;
+        }
+    }
+
+    public class PerformanceModel
+    {
+        public string KPA
+        {
+            get; set;
+        }
+        public Guid KPAID
+        {
+            get; set;
+        }
+        public string KPAOrder
+        {
+            get; set;
+        }
+        public Guid ParentId
+        {
+            get; set;
+        }
+        public bool IsNew
+        {
+            get; set;
+        }
+        public List<PerformanceModel> ListofNewRecor
+        {
+            get; set;
+        }
+        public Guid JobId
+        {
+            get; set;
+        }
+    }
+
+    public class PerformanceDescriptorModel
+    {
+        public int SequenceNo
+        {
+            get; set;
+        }
+        public string PerformanceDescriptor
+        {
+            get; set;
+        }
+        public string Color
+        {
+            get; set;
+        }
+        public string ColorValue
+        {
+            get; set;
+        }
+        public int Value
+        {
+            get; set;
+        }
+        public string WeightValue
+        {
+            get; set;
+        }
+        public int Id
+        {
+            get; set;
+        }
+        public string Definition
+        {
+            get; set;
+        }
+        public bool IsApplied { get; set; } = false;
+        public string FColor
+        {
+            get; set;
+        }
+    }
+
+    public class WeightingCalModel
+    {
+        public int Weighting { get; set; }
+        public Guid KPIID { get; set; }
+        public int Rating { get; set; }
+        public int PerformanceCount { get; set; }
+        public int WeightingScore
+        {
+            get
+            {
+                return Weighting * Rating;
+            }
+        }
+        public int PossibleWeighting
+        {
+            get
+            {
+                return Weighting * PerformanceCount;
+            }
+        }
+        public int WeightingCalculated { get; set; }
+
+        // Constructor to initialize properties
+        public WeightingCalModel(int weighting, Guid kpiid, int rating, int perfcnt)
+        {
+            Weighting = weighting;
+            KPIID = kpiid;
+            Rating = rating;
+            PerformanceCount = perfcnt;
+        }
+    }
+
+    public class DropdownModel
+    {
+        public Guid Id { get; set; }
+        public string Value { get; set; }
+    }
+
+    public class StatusDropdownModel
+    {
+        public Guid Id
+        {
+            get; set;
+        }
+        public string Value
+        {
+            get; set;
+        }
+    }
+
+    public class ColoumnModel
+    {
+        public string ColName
+        {
+            get; set;
+        }
+        public int Sequence
+        {
+            get; set;
+        }
+        public bool? Active
+        {
+            get; set;
+        }
+    }
+
+    public class DevelopmentPlanModel
+    {
+        public Guid Id
+        {
+            get; set;
+        }
+        public string LearningActivity
+        {
+            get; set;
+        }
+        public DateTime EstimatedDate
+        {
+            get; set;
+        }
+        public DateOnly? StartDate
+        {
+            get; set;
+        }
+        public string Status
+        {
+            get; set;
+        }
+        public bool AddToLearning { get; set; } = false;
+        public Guid LearningActivityId
+        {
+            get; set;
+        }
+        public Guid? StatusId
+        {
+            get; set;
+        }
+    }
+
+    public string FontSize { get; set; } = "11px";
+    public string TextSize { get; set; } = "14px";
+
+    private Syncfusion.Blazor.Theme Theme
+    {
+        get; set;
+    }
+    public List<PieData> PieChartPoints
+    {
+        get; set;
+    } = new List<PieData>
+    {
+        new PieData { Browser =  "Chrome", Users = 100, DataLabelMappingName = "" },
+        new PieData { Browser =  "UC Browser", Users = 40, DataLabelMappingName = "" },
+        new PieData { Browser =  "Opera", Users = 30, DataLabelMappingName = "" },
+        new PieData { Browser =  "Safari", Users = 30, DataLabelMappingName = "" },
+    };
+    public class PieData
+    {
+        public string Browser { get; set; }
+        public double Users { get; set; }
+        public string DataLabelMappingName { get; set; }
+    }
+    public static class AppraisalReview
+    {
+        public static string PerfSelfReview { get; set; }
+        public static string PerfManagerReview { get; set; }
+        public static string PerfRatio { get; set; }
+        public static string CompSelfReview { get; set; }
+        public static string CompManagerReview { get; set; }
+        public static string CompRatio { get; set; }
+        public static string TotalSelfReview { get; set; }
+        public static string TotalManagerReview { get; set; }
+        public static double PerAppliedSelf { get; set; }
+        public static double PerAppliedMgr { get; set; }
+        public static double CompAppliedSelf { get; set; }
+        public static double CompAppliedMgr { get; set; }
+
+        public static string ThreeSixtySelfReview { get; set; }
+        public static string ThreeSixtyManagerReview { get; set; }
+        public static string ThreeSixtyRatio { get; set; }
+        public static double ThreeSixtyAppliedSelf { get; set; }
+        public static double ThreeSixtyAppliedMgr { get; set; }
+    }
+
+    public void InitiliazeAppraisalView()
+    {
+        AppraisalReview.PerfSelfReview = string.Empty;
+        AppraisalReview.PerfManagerReview = string.Empty;
+        AppraisalReview.PerfRatio = string.Empty;
+        AppraisalReview.CompSelfReview = string.Empty;
+        AppraisalReview.CompManagerReview = string.Empty;
+        AppraisalReview.CompRatio = string.Empty;
+        AppraisalReview.ThreeSixtySelfReview = string.Empty;
+        AppraisalReview.ThreeSixtyManagerReview = string.Empty;
+        AppraisalReview.ThreeSixtyRatio = string.Empty;
+        AppraisalReview.TotalSelfReview = string.Empty;
+        AppraisalReview.TotalManagerReview = string.Empty;
+
+        AppraisalReview.PerAppliedSelf = 0.00;
+        AppraisalReview.PerAppliedMgr = 0.00;
+        AppraisalReview.CompAppliedSelf = 0.00;
+        AppraisalReview.CompAppliedMgr = 0.00;
+        AppraisalReview.ThreeSixtyAppliedSelf = 0.00;
+        AppraisalReview.ThreeSixtyAppliedMgr = 0.00;
+    }
+
+    public class EvidenceFileModel
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; }
+        public string OriginalFileName { get; set; }
+        public string Type { get; set; }
+        public long Size { get; set; }
+        public byte[] Content { get; set; }
+    }
+    public class StackedBarChartData
+    {
+        public string Lable { get; set; }
+        public double Performance { get; set; }
+        public int yax { get; set; }
+        public string Color { get; set; }
+    }
+    public class Data
+    {
+        public double column
+        {
+            get; set;
+        }
+        public string RoleFunction
+        {
+            get; set;
+        }
+        public string? ColorFill
+        {
+            get; set;
+        }
+    }
+    public class AppraisalDateModel
+    {
+        public int Id
+        {
+            get; set;
+        }
+        public string DateString
+        {
+            get; set;
+        }
+        public bool IsSelected
+        {
+            get; set;
+        }
+    }
+    public class Cus360ReportModel
+    {
+        public string Type { get; set; }
+        public string SelfRating { get; set; } = "0.0";
+        public string ManagerRating { get; set; } = "0.0";
+        public string CollegueRating { get; set; } = "0.0";
+        public string SubRating { get; set; } = "0.0";
+        public string CustRating { get; set; } = "0.0";
+        public decimal AvgSelfRating { get; set; } = 0.0m;
+        public decimal AvgExSelfRating { get; set; } = 0.0m;
+        public bool IsTotal { get; set; } = false;
+    }
+}
+<style>
+    .e-spinner-pane .e-spinner-inner .e-spin-bootstrap {
+        fill: green;
+        stroke: green;
+    }
+
+    .custom1-table {
+        border-collapse: collapse;
+        margin: 10px auto;
+        width: 100%;
+        max-width: 46%;
+        align: left;
+    }
+
+        .custom1-table td {
+            padding: 5px;
+            text-align: left;
+            border: 1px solid #ccc;
+            line-height: 20px;
+        }
+
+    #colorcode_for_secondbanner {
+        background-color: var(--secondbanner) !important;
+    }
+
+    .custom1-table td:first-child {
+        background-color: var(--secondbanner) !important;
+        color: #ffffff !important;
+        width: 30%;
+    }
+
+    .custom1-table td:last-child {
+        background-color: white;
+        width: 70%;
+    }
+
+    .custom-table {
+        border-collapse: collapse;
+        margin: 10px auto;
+        width: 100%;
+    }
+
+        .custom-table td {
+            padding: 5px;
+            text-align: left;
+            border: 1px solid #ccc;
+            line-height: 20px;
+        }
+
+            .custom-table td:first-child {
+                background-color: var(--secondbanner) !important;
+                color: var(--white) !important;
+                width: 40%;
+            }
+
+            .custom-table td:last-child {
+                background-color: var(--white) !important;
+                width: auto;
+                text-align: right;
+            }
+
+    .tblperiod thead > tr > th {
+        text-align: center;
+    }
+
+    .btn-primaryupdate {
+        color: var(--primary);
+        background-color: var(--white);
+        font-size: var(--font-size-primary-button);
+        font-weight: var(--font-weight-primary-button);
+        /* padding: 0.5rem 1rem; */
+        border-radius: 0.375rem;
+        background-image: none;
+        background-repeat: no-repeat;
+        filter: none;
+        border: 1px solid var(--blue);
+    }
+
+
+    .btnall {
+        margin-right: 383px;
+    }
+
+    .cbtn {
+        width: 205px;
+        text-align: justify;
+        height: 35px;
+    }
+
+    .smbtn {
+        height: 34px;
+        width: 100%;
+    }
+
+    .spcls > span {
+        border: none !important;
+    }
+
+    .btncstm {
+        width: 100%;
+    }
+
+    .tbnb {
+        border: none !important;
+    }
+
+    .tbvlm {
+        vertical-align: top !important;
+    }
+
+    .btnsaveobjective {
+        width: 50% !important;
+    }
+
+    .trhead {
+        background-color: var(--secondbanner) !important;
+        color: white;
+    }
+
+    .tableLinked td, .tableLinked th {
+        padding: 0.25rem !important;
+        vertical-align: top !important;
+        border-top: 1px solid #dee2e6;
+    }
+
+    .e-icons.e-large {
+        font-size: 20px !important;
+    }
+
+    .e-confirm-dialog.e-dialog.e-popup {
+        margin: 30px;
+        width: 600px !important;
+    }
+
+    .report-template {
+        position: relative;
+        z-index: 2;
+    }
+
+    .e-table td {
+        vertical-align: top;
+    }
+
+    .e-grid .e-rowcell, .e-grid .e-gridcontent, .e-grid .e-gridheader, .e-grid .e-headercontent, .e-grid .e-groupdroparea, .e-grid .e-gridfooter, .e-grid .e-summarycontent {
+        overflow: hidden;
+        vertical-align: top !important;
+    }
+
+    .responsive-td {
+        background-color: var(--secondbanner) !important;
+        color: white;
+    }
+
+    @@media (max-width: 768px) {
+        .responsive-td {
+            width: 100% !important;
+            display: block;
+        }
+    }
+
+    table thead tr th {
+        font-size: 12px;
+    }
+
+    tr.child ul > li {
+        padding: 10px 0;
+    }
+
+    tr.child .dtr-details {
+        width: 100%;
+    }
+
+    tr.child .dtr-title {
+        width: 100%;
+        background-color: var(--secondbanner) !important;
+        color: white;
+        padding: .25rem;
+        font-size: 12px;
+    }
+
+    tr.is_hidden {
+        display: none;
+    }
+
+    .is_datatable.dataTable .dtr-expanded .dtr-control:before {
+        display: none !important;
+    }
+
+    .responsive-td {
+        background-color: var(--secondbanner) !important;
+        color: white;
+    }
+
+    .gap-3 {
+        gap: 1rem;
+    }
+
+    .employee-status {
+        padding: 8px;
+        display: flex;
+    }
+
+    @@media (max-width: 768px) {
+        .responsive-td {
+            width: 100% !important;
+            display: block;
+        }
+    }
+
+    #PerformanceContractTable span.dtr-title {
+        white-space: none;
+    }
+
+    @@media (max-width: 600px) {
+
+        #PerformanceContractTable span.dtr-title {
+            white-space: nowrap;
+        }
+        .rating-container td {
+  padding: 0.5rem;
+}
+.dt-container #PerformanceContractTable thead tr:first-child th:first-child {
+    min-width: calc(100vw - 40px) !important;
+}
+        span.dtr-data {
+            padding-right: 10px;
+        }
+
+        .is_datatable tr.child .dtr-details {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .is_datatable tr.child ul > li {
+            padding: 0 !important;
+        }
+
+        .dt-container #BehaviouralRatingTable td textarea {
+            min-width: calc(50vw - 40px) !important;
+        }
+
+        .dt-container #DevelopmentPlanTable tbody tr td {
+            min-width: calc(100vw - 10px) !important;
+        }
+    }
+
+    .dt-container .row:nth-child(3) {
+        display: none;
+    }
+
+    .heading_wrap {
+        background-color: var(--secondbanner) !important;
+        color: white;
+        padding: .25em;
+        width: fit-content;
+    }
+
+
+    .hederdropdownclass {
+        display: flex;
+        gap: 6px;
+    }
+</style>
